@@ -311,12 +311,13 @@ describe('the account of a buyer', () => {
     ['/account/register', { Име: 'Test Buyer' }, 'Регистрирай се', 'Имейл'],
     ['/account/register', { ...FILLED, Парола: 'short' }, 'Регистрирай се', 'Парола'],
   ])('focuses the first field with a problem: %s, %o', async (path, fields, button, focused) => {
-    stub();
+    const fetchMock = stub();
     renderApp(path);
 
     await sendForm(fields, button);
 
     expect(screen.getByLabelText(focused)).toHaveFocus();
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
   });
 
   it.each(SIGN_IN_FORMS)(
