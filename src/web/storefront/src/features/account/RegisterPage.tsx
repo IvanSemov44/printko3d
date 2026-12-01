@@ -1,3 +1,4 @@
+import { focusField, useFormValues } from '@storefront/shared';
 import { useState, type SyntheticEvent } from 'react';
 import { Link } from 'react-router';
 import { FormField } from '../../components/FormField';
@@ -19,14 +20,10 @@ import { useRegister } from './useAccountMutations';
  */
 export function RegisterPage() {
   const t = useT();
-  const [values, setValues] = useState({ name: '', email: '', password: '' });
+  const { values, setValue } = useFormValues({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<AccountErrors>({});
   const [done, setDone] = useState(false);
   const register = useRegister();
-
-  function change(field: keyof typeof values, value: string) {
-    setValues((current) => ({ ...current, [field]: value }));
-  }
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,10 +31,7 @@ export function RegisterPage() {
     setErrors(found);
     const first = firstInvalid(found, ['name', 'email', 'password']);
     if (first !== undefined) {
-      const element = event.currentTarget.elements.namedItem(first);
-      if (element instanceof HTMLElement) {
-        element.focus();
-      }
+      focusField(event.currentTarget, first);
       return;
     }
     register.mutate(
@@ -84,7 +78,7 @@ export function RegisterPage() {
               autoComplete="name"
               value={values.name}
               onChange={(event) => {
-                change('name', event.target.value);
+                setValue('name', event.target.value);
               }}
             />
           )}
@@ -102,7 +96,7 @@ export function RegisterPage() {
               autoComplete="email"
               value={values.email}
               onChange={(event) => {
-                change('email', event.target.value);
+                setValue('email', event.target.value);
               }}
             />
           )}
@@ -121,7 +115,7 @@ export function RegisterPage() {
               autoComplete="new-password"
               value={values.password}
               onChange={(event) => {
-                change('password', event.target.value);
+                setValue('password', event.target.value);
               }}
             />
           )}
