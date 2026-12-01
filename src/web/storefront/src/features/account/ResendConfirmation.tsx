@@ -1,10 +1,9 @@
-import { resendCustomerConfirmation } from '@storefront/shared';
-import { useMutation } from '@tanstack/react-query';
 import { useT } from '../store-settings/useStoreSettings';
+import { useResendConfirmation } from './useAccountMutations';
 
 export function ResendConfirmation() {
   const t = useT();
-  const resend = useMutation({ mutationFn: () => resendCustomerConfirmation() });
+  const resend = useResendConfirmation();
 
   return (
     <div>

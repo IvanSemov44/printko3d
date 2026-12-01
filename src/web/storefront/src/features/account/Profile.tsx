@@ -1,39 +1,14 @@
-import { logoutCustomer, type Customer } from '@storefront/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { CART_KEY } from '../../components/cartKeys';
+import type { Customer } from '@storefront/shared';
+import { Link } from 'react-router';
 import { useT } from '../store-settings/useStoreSettings';
 import { ExternalConnections } from './ExternalConnections';
 import { PasswordForm } from './PasswordForm';
 import { ResendConfirmation } from './ResendConfirmation';
-import { CUSTOMER_KEY } from './useCustomer';
+import { useSignOut } from './useAccountMutations';
 
 export function Profile({ customer }: { customer: Customer }) {
   const t = useT();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const signedOut = useRef(false);
-  const signOut = useMutation({
-    mutationFn: () => logoutCustomer(),
-    onSettled: () => {
-      // The buyer is out also when the server could not be told: the cookie is the server's, and it ends on its own.
-      signedOut.current = true;
-      void navigate('/');
-      void queryClient.invalidateQueries({ queryKey: CART_KEY });
-    },
-  });
-
-  // The known buyer is cleared when this page is gone: cleared sooner, the page would send the visitor to the sign-in
-  // instead of the home page.
-  useEffect(
-    () => () => {
-      if (signedOut.current) {
-        queryClient.setQueryData(CUSTOMER_KEY, null);
-      }
-    },
-    [queryClient],
-  );
+  const signOut = useSignOut();
 
   return (
     <>
