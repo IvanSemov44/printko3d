@@ -51,8 +51,8 @@ function LocationProbe() {
 }
 
 /**
- * Like `renderApp`, with the cache at hand and a link outside the shop: following it is a buyer who types the address of
- * an order in the same tab, without a reload.
+ * Like `renderApp`, with links outside the shop: following one is a visitor who types the address in the same tab,
+ * without a reload.
  */
 function renderSession(initialPath: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -62,6 +62,8 @@ function renderSession(initialPath: string) {
         <App />
         <LocationProbe />
         <Link to={ORDER_OF_A_PATH}>test: the order of A</Link>
+        <Link to="/account/orders">test: the orders</Link>
+        <Link to="/account/login">test: the sign-in</Link>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -79,8 +81,8 @@ function recordLocations(): string[] {
 }
 
 /**
- * A server where A is signed in with one order, and B signs in with the form. The orders of B never come: the test
- * looks at the page while they are on the way.
+ * A server where A is signed in with one order, and B signs in with the form. Any other answer about orders never
+ * comes: the test looks at the page while it is on the way.
  */
 function stubTwoBuyers() {
   let signedIn: typeof BUYER_A | null = BUYER_A;
@@ -98,7 +100,7 @@ function stubTwoBuyers() {
       signedIn = BUYER_B;
       return Response.json(BUYER_B);
     }
-    if (signedIn === BUYER_B) {
+    if (signedIn !== BUYER_A) {
       return new Promise<Response>(() => undefined);
     }
     return url.includes('/orders/')
@@ -122,18 +124,43 @@ function stubTwoBuyers() {
   });
   const ordersAsked = () =>
     fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/v1/account/orders')).length;
-  return { ordersAsked };
+  const endSession = () => {
+    signedIn = null;
+  };
+  return { ordersAsked, endSession };
 }
 
-/** From a page of A to the profile of B, all in the same tab: out through the profile, in through the form. */
-async function signOutAndSignInAsB(user: ReturnType<typeof userEvent.setup>) {
+type User = ReturnType<typeof userEvent.setup>;
+
+/** From any page of A, out through the profile. */
+async function signOut(user: User) {
   await user.click(await screen.findByRole('link', { name: 'Профил' }));
   await user.click(await screen.findByRole('button', { name: 'Изход' }));
-  await user.click(await screen.findByRole('link', { name: 'Вход' }));
+  await screen.findByRole('link', { name: 'Вход' });
+}
+
+/** The sign-in form, already open, up to the profile of B. */
+async function signInAsB(user: User) {
   await user.type(await screen.findByLabelText('Имейл'), BUYER_B.email);
   await user.type(screen.getByLabelText('Парола'), 'a made-up password');
   await user.click(screen.getByRole('button', { name: 'Влез' }));
   await screen.findByRole('heading', { name: 'Моят профил' });
+}
+
+/** From a page of A to the profile of B, all in the same tab: out through the profile, in through the form. */
+async function signOutAndSignInAsB(user: User) {
+  await signOut(user);
+  await user.click(screen.getByRole('link', { name: 'Вход' }));
+  await signInAsB(user);
+}
+
+/** Opens the orders with a click and waits until they are asked for: what is on the page then is not their answer. */
+async function openOrdersWith(user: User, link: string, ordersAsked: () => number) {
+  const asked = ordersAsked();
+  await user.click(screen.getByRole('link', { name: link }));
+  await waitFor(() => {
+    expect(ordersAsked()).toBe(asked + 1);
+  });
 }
 
 describe('the cache when a buyer signs in and out', () => {
@@ -148,12 +175,8 @@ describe('the cache when a buyer signs in and out', () => {
     expect(await screen.findByRole('link', { name: ORDER_OF_A_NAME })).toBeVisible();
 
     await signOutAndSignInAsB(user);
-    const asked = ordersAsked();
-    await user.click(screen.getByRole('link', { name: 'Моите поръчки' }));
+    await openOrdersWith(user, 'Моите поръчки', ordersAsked);
 
-    await waitFor(() => {
-      expect(ordersAsked()).toBe(asked + 1);
-    });
     expect(screen.queryByText(ORDER_OF_A_NAME)).not.toBeInTheDocument();
   });
 
@@ -164,12 +187,35 @@ describe('the cache when a buyer signs in and out', () => {
     expect(await screen.findByText(ORDER_OF_A_NAME)).toBeVisible();
 
     await signOutAndSignInAsB(user);
-    const asked = ordersAsked();
-    await user.click(screen.getByRole('link', { name: 'test: the order of A' }));
+    await openOrdersWith(user, 'test: the order of A', ordersAsked);
 
-    await waitFor(() => {
-      expect(ordersAsked()).toBe(asked + 1);
-    });
+    expect(screen.queryByText(ORDER_OF_A_NAME)).not.toBeInTheDocument();
+  });
+
+  it('does not show the orders of the buyer to whoever opens them after the sign-out', async () => {
+    const { ordersAsked } = stubTwoBuyers();
+    const user = userEvent.setup();
+    renderSession('/account/orders');
+    expect(await screen.findByRole('link', { name: ORDER_OF_A_NAME })).toBeVisible();
+
+    await signOut(user);
+    await openOrdersWith(user, 'test: the orders', ordersAsked);
+
+    expect(screen.queryByText(ORDER_OF_A_NAME)).not.toBeInTheDocument();
+  });
+
+  it('does not show the orders of the buyer before to the next buyer when the session of the first ran out', async () => {
+    const { ordersAsked, endSession } = stubTwoBuyers();
+    const user = userEvent.setup();
+    renderSession('/account/orders');
+    expect(await screen.findByRole('link', { name: ORDER_OF_A_NAME })).toBeVisible();
+
+    // No sign-out: the cookie of A ended on the server, and the tab still knows A.
+    endSession();
+    await user.click(screen.getByRole('link', { name: 'test: the sign-in' }));
+    await signInAsB(user);
+    await openOrdersWith(user, 'Моите поръчки', ordersAsked);
+
     expect(screen.queryByText(ORDER_OF_A_NAME)).not.toBeInTheDocument();
   });
 
