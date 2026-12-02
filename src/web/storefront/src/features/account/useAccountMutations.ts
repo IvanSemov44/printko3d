@@ -1,13 +1,60 @@
 import {
   changeCustomerPassword,
+  loginCustomer,
   logoutCustomer,
+  registerCustomer,
   resendCustomerConfirmation,
+  type Customer,
 } from '@storefront/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { CART_KEY } from '../../components/cartKeys';
 import { CUSTOMER_KEY } from './useCustomer';
+
+/** What happens when the buyer is signed in. It belongs to the mutation: it happens also when the page is already left. */
+function useSignedIn() {
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  return (customer: Customer) => {
+    queryClient.setQueryData(CUSTOMER_KEY, customer);
+    // The cart of the account is merged with this one when the buyer signs in, so read it again.
+    void queryClient.invalidateQueries({ queryKey: CART_KEY });
+    void navigate('/account');
+  };
+}
+
+export function useSignIn() {
+  const signedIn = useSignedIn();
+  return useMutation({
+    mutationFn: (input: { email: string; password: string }) =>
+      loginCustomer(input.email, input.password),
+    onSuccess: (customer) => {
+      signedIn(customer);
+    },
+  });
+}
+
+/** Makes an account and tries to sign the buyer in. The result is `null` when the sign-in did not work. */
+export function useRegister() {
+  const signedIn = useSignedIn();
+  return useMutation({
+    mutationFn: async (input: { email: string; password: string; name: string }) => {
+      await registerCustomer(input);
+      try {
+        return await loginCustomer(input.email, input.password);
+      } catch {
+        // Not an error: an address that already has an account, with another password, gets the same answer.
+        return null;
+      }
+    },
+    onSuccess: (customer) => {
+      if (customer !== null) {
+        signedIn(customer);
+      }
+    },
+  });
+}
 
 export function useChangePassword() {
   return useMutation({

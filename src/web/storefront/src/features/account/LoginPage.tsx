@@ -1,50 +1,34 @@
-import { loginCustomer } from '@storefront/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { focusField, useFormValues } from '@storefront/shared';
 import { useState, type SyntheticEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
-import { CART_KEY } from '../../components/cartKeys';
+import { Link, useSearchParams } from 'react-router';
 import { FormField } from '../../components/FormField';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
 import { externalSignInError, loginFailure } from './accountErrors';
 import { firstInvalid, validateLogin, type AccountErrors } from './accountValidation';
 import { ExternalSignInButtons } from './ExternalSignInButtons';
-import { CUSTOMER_KEY } from './useCustomer';
+import { useSignIn } from './useAccountMutations';
 
 /** `/account/login`. Signs the buyer in with an email and a password (decision 0039). The page is kept out of search results. */
 export function LoginPage() {
   const t = useT();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const { values, setValue } = useFormValues({ email: '', password: '' });
   const [errors, setErrors] = useState<AccountErrors>({});
   // A sign-in through a provider that did not work sends the buyer back here with the reason in the address.
   const [params] = useSearchParams();
   const providerError = externalSignInError(params.get('error'));
-  const signIn = useMutation({
-    mutationFn: () => loginCustomer(email.trim(), password),
-    onSuccess: (customer) => {
-      queryClient.setQueryData(CUSTOMER_KEY, customer);
-      // The cart of the account is merged with this one when the buyer signs in, so read it again.
-      void queryClient.invalidateQueries({ queryKey: CART_KEY });
-      void navigate('/account');
-    },
-  });
+  const signIn = useSignIn();
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    const found = validateLogin({ email, password });
+    const found = validateLogin(values);
     setErrors(found);
     const first = firstInvalid(found, ['email', 'password']);
     if (first !== undefined) {
-      const element = event.currentTarget.elements.namedItem(first);
-      if (element instanceof HTMLElement) {
-        element.focus();
-      }
+      focusField(event.currentTarget, first);
       return;
     }
-    signIn.mutate();
+    signIn.mutate({ email: values.email.trim(), password: values.password });
   }
 
   return (
@@ -65,9 +49,9 @@ export function LoginPage() {
               {...control}
               type="email"
               autoComplete="email"
-              value={email}
+              value={values.email}
               onChange={(event) => {
-                setEmail(event.target.value);
+                setValue('email', event.target.value);
               }}
             />
           )}
@@ -83,9 +67,9 @@ export function LoginPage() {
               {...control}
               type="password"
               autoComplete="current-password"
-              value={password}
+              value={values.password}
               onChange={(event) => {
-                setPassword(event.target.value);
+                setValue('password', event.target.value);
               }}
             />
           )}

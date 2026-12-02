@@ -1,8 +1,6 @@
-import { loginCustomer, registerCustomer } from '@storefront/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { focusField, useFormValues } from '@storefront/shared';
 import { useState, type SyntheticEvent } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { CART_KEY } from '../../components/cartKeys';
+import { Link } from 'react-router';
 import { FormField } from '../../components/FormField';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
@@ -14,7 +12,7 @@ import {
   type AccountErrors,
 } from './accountValidation';
 import { ExternalSignInButtons } from './ExternalSignInButtons';
-import { CUSTOMER_KEY } from './useCustomer';
+import { useRegister } from './useAccountMutations';
 
 /**
  * `/account/register`. Makes an account (decision 0039). The answer is the same for an address that already has one, so the
@@ -22,36 +20,10 @@ import { CUSTOMER_KEY } from './useCustomer';
  */
 export function RegisterPage() {
   const t = useT();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [values, setValues] = useState({ name: '', email: '', password: '' });
+  const { values, setValue } = useFormValues({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<AccountErrors>({});
   const [done, setDone] = useState(false);
-  const register = useMutation({
-    mutationFn: async () => {
-      const email = values.email.trim();
-      await registerCustomer({ email, password: values.password, name: values.name.trim() });
-      try {
-        return await loginCustomer(email, values.password);
-      } catch {
-        // Not an error: an address that already has an account, with another password, gets the same answer.
-        return null;
-      }
-    },
-    onSuccess: (customer) => {
-      if (customer === null) {
-        setDone(true);
-        return;
-      }
-      queryClient.setQueryData(CUSTOMER_KEY, customer);
-      void queryClient.invalidateQueries({ queryKey: CART_KEY });
-      void navigate('/account');
-    },
-  });
-
-  function change(field: keyof typeof values, value: string) {
-    setValues((current) => ({ ...current, [field]: value }));
-  }
+  const register = useRegister();
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,13 +31,19 @@ export function RegisterPage() {
     setErrors(found);
     const first = firstInvalid(found, ['name', 'email', 'password']);
     if (first !== undefined) {
-      const element = event.currentTarget.elements.namedItem(first);
-      if (element instanceof HTMLElement) {
-        element.focus();
-      }
+      focusField(event.currentTarget, first);
       return;
     }
-    register.mutate();
+    register.mutate(
+      { email: values.email.trim(), password: values.password, name: values.name.trim() },
+      {
+        onSuccess: (customer) => {
+          if (customer === null) {
+            setDone(true);
+          }
+        },
+      },
+    );
   }
 
   if (done) {
@@ -100,7 +78,7 @@ export function RegisterPage() {
               autoComplete="name"
               value={values.name}
               onChange={(event) => {
-                change('name', event.target.value);
+                setValue('name', event.target.value);
               }}
             />
           )}
@@ -118,7 +96,7 @@ export function RegisterPage() {
               autoComplete="email"
               value={values.email}
               onChange={(event) => {
-                change('email', event.target.value);
+                setValue('email', event.target.value);
               }}
             />
           )}
@@ -137,7 +115,7 @@ export function RegisterPage() {
               autoComplete="new-password"
               value={values.password}
               onChange={(event) => {
-                change('password', event.target.value);
+                setValue('password', event.target.value);
               }}
             />
           )}
