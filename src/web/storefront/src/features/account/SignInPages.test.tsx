@@ -203,11 +203,13 @@ describe('the sign-in and the registration of a buyer', () => {
   );
 
   it.each(SIGN_IN_FORMS)(
-    'signs in also a buyer who left $path before the answer',
+    'signs in a buyer who left $path before the answer, and leaves them where they went',
     async ({ path, button, otherPage, fields }) => {
       let answer: (response: Response) => void = () => undefined;
       const login = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)));
-      stubSignIn(login);
+      const fetchMock = stubSignIn(login);
+      const cartReads = () =>
+        fetchMock.mock.calls.filter(([url]) => url.startsWith('/api/v1/cart')).length;
       renderApp(path);
       await sendForm(fields, button);
       await waitFor(() => {
@@ -217,14 +219,21 @@ describe('the sign-in and the registration of a buyer', () => {
       const content = within(await findContent());
       await userEvent.setup().click(content.getByRole('link', { name: otherPage }));
       expect(await screen.findByRole('heading', { name: otherPage })).toBeVisible();
+      const cartReadsBefore = cartReads();
+      const visited = recordLocations();
       answer(Response.json(CUSTOMER));
 
-      expect(await screen.findByRole('heading', { name: 'Моят профил' })).toBeVisible();
+      expect(await screen.findByRole('link', { name: 'Профил' })).toBeVisible();
+      await waitFor(() => {
+        expect(cartReads()).toBeGreaterThan(cartReadsBefore);
+      });
+      expect(screen.getByRole('heading', { name: otherPage })).toBeVisible();
+      expect(visited).toEqual([]);
     },
   );
 
-  it.each([401, 500])('accepts the registration when the sign-in fails with %i', async (status) => {
-    stubSignIn(() => Response.json({}, { status }));
+  it('accepts the registration when the sign-in is refused with 401, and says nothing more', async () => {
+    stubSignIn(() => Response.json({}, { status: 401 }));
     renderApp('/account/register');
 
     await sendForm(FILLED, 'Регистрирай се');
@@ -233,6 +242,39 @@ describe('the sign-in and the registration of a buyer', () => {
     expect(screen.queryByRole('alert')).toBeNull();
     expect(location()).toBe('/account/register POP');
   });
+
+  it.each<[string, () => Response | Promise<Response>]>([
+    ['500', () => Response.json({}, { status: 500 })],
+    ['429', () => Response.json({}, { status: 429 })],
+    ['no connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+  ])(
+    'accepts the registration, says that the sign-in did not work and reads the buyer again: %s',
+    async (_, login) => {
+      const fetchMock = stubSignIn(login);
+      const reads = (start: string) =>
+        fetchMock.mock.calls.filter(([url]) => url.startsWith(start)).length;
+      renderApp('/account/register');
+      await waitFor(() => {
+        expect(reads('/api/v1/account/me')).toBeGreaterThan(0);
+        expect(reads('/api/v1/cart')).toBeGreaterThan(0);
+      });
+      const buyerReadsBefore = reads('/api/v1/account/me');
+      const cartReadsBefore = reads('/api/v1/cart');
+
+      await sendForm(FILLED, 'Регистрирай се');
+
+      expect(await screen.findByRole('status')).toHaveTextContent('Заявката е приета');
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Не успяхме да те впишем веднага. Влез от страницата за вход.',
+      );
+      expect(within(await findContent()).getByRole('link', { name: 'Вход' })).toBeVisible();
+      await waitFor(() => {
+        expect(reads('/api/v1/account/me')).toBeGreaterThan(buyerReadsBefore);
+        expect(reads('/api/v1/cart')).toBeGreaterThan(cartReadsBefore);
+      });
+      expect(location()).toBe('/account/register POP');
+    },
+  );
 
   it('says why a registration was refused, and does not try to sign in', async () => {
     const fetchMock = stub(() => Response.json({}, { status: 429 }));
