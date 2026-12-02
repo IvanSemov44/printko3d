@@ -1,6 +1,6 @@
 import { focusField, useFormValues } from '@storefront/shared';
 import { useState, type SyntheticEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { FormField } from '../../components/FormField';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
@@ -22,8 +22,10 @@ export function RegisterPage() {
   const t = useT();
   const { values, setValue } = useFormValues({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<AccountErrors>({});
-  const [done, setDone] = useState(false);
+  // Set when the account is accepted but the buyer is not signed in; `signInFailed` when that was not a refused password.
+  const [accepted, setAccepted] = useState<{ signInFailed: boolean } | null>(null);
   const register = useRegister();
+  const navigate = useNavigate();
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,21 +39,25 @@ export function RegisterPage() {
     register.mutate(
       { email: values.email.trim(), password: values.password, name: values.name.trim() },
       {
-        onSuccess: (customer) => {
-          if (customer === null) {
-            setDone(true);
+        // Called only while this page is shown: a buyer who has gone elsewhere stays there.
+        onSuccess: (result) => {
+          if (result.customer !== null) {
+            void navigate('/account');
+          } else {
+            setAccepted({ signInFailed: result.signInError !== undefined });
           }
         },
       },
     );
   }
 
-  if (done) {
+  if (accepted !== null) {
     return (
       <>
         <PageMeta pageTitle={t('account.register.title')} noindex />
         <h1>{t('account.register.title')}</h1>
         <p role="status">{t('account.register.done')}</p>
+        {accepted.signInFailed && <p role="alert">{t('account.register.signInFailed')}</p>}
         <Link className="button" to="/account/login">
           {t('account.login.title')}
         </Link>

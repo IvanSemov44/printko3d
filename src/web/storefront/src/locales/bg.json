@@ -205,6 +205,7 @@
   "account.register.submitting": "Създаваме акаунта…",
   "account.register.haveAccount": "Вече имаш акаунт?",
   "account.register.done": "Заявката е приета. Ако адресът е нов, акаунтът е създаден. Влез с имейла и паролата си.",
+  "account.register.signInFailed": "Не успяхме да те впишем веднага. Влез от страницата за вход.",
   "account.password.title": "Смяна на паролата",
   "account.password.current": "Сегашна парола",
   "account.password.new": "Нова парола",
