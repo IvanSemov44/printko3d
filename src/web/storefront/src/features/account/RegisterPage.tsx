@@ -4,7 +4,8 @@ import { Link, useNavigate } from 'react-router';
 import { FormField } from '../../components/FormField';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
-import { passwordFailure } from './accountErrors';
+import type { MessageKey } from '../../i18n';
+import { passwordFailure, registerSignInFailure } from './accountErrors';
 import {
   firstInvalid,
   PASSWORD_MIN_LENGTH,
@@ -22,8 +23,8 @@ export function RegisterPage() {
   const t = useT();
   const { values, setValue } = useFormValues({ name: '', email: '', password: '' });
   const [errors, setErrors] = useState<AccountErrors>({});
-  // Set when the account is accepted but the buyer is not signed in; `signInFailed` when that was not a refused password.
-  const [accepted, setAccepted] = useState<{ signInFailed: boolean } | null>(null);
+  // Set when the account is accepted but the buyer is not signed in; `failure` when that was not a refused password.
+  const [accepted, setAccepted] = useState<{ failure: MessageKey | null } | null>(null);
   const register = useRegister();
   const navigate = useNavigate();
 
@@ -44,7 +45,9 @@ export function RegisterPage() {
           if (result.customer !== null) {
             void navigate('/account');
           } else {
-            setAccepted({ signInFailed: result.signInError !== undefined });
+            setAccepted({
+              failure: result.signInFailed ? registerSignInFailure(result.error) : null,
+            });
           }
         },
       },
@@ -57,7 +60,7 @@ export function RegisterPage() {
         <PageMeta pageTitle={t('account.register.title')} noindex />
         <h1>{t('account.register.title')}</h1>
         <p role="status">{t('account.register.done')}</p>
-        {accepted.signInFailed && <p role="alert">{t('account.register.signInFailed')}</p>}
+        {accepted.failure !== null && <p role="alert">{t(accepted.failure)}</p>}
         <Link className="button" to="/account/login">
           {t('account.login.title')}
         </Link>

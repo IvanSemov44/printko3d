@@ -1,6 +1,7 @@
 import {
   ApiError,
   changeCustomerPassword,
+  getCurrentCustomer,
   loginCustomer,
   logoutCustomer,
   registerCustomer,
@@ -50,10 +51,22 @@ export function useSignIn() {
 }
 
 /**
- * What a registration ended with: the buyer signed in, or the account accepted without a sign-in. `signInError` is
- * set when the sign-in failed for another reason than a refused password.
+ * What a registration ended with: the buyer signed in, or the account accepted without a sign-in. `signInFailed` is
+ * true when the sign-in failed for another reason than a refused password, and `error` is then why.
  */
-export type RegisterResult = { customer: Customer } | { customer: null; signInError?: unknown };
+export type RegisterResult =
+  | { customer: Customer }
+  | { customer: null; signInFailed: false }
+  | { customer: null; signInFailed: true; error: unknown };
+
+/** Who the server says is signed in now, or `null` when that cannot be told either. */
+async function currentCustomerOrNull(): Promise<Customer | null> {
+  try {
+    return await getCurrentCustomer();
+  } catch {
+    return null;
+  }
+}
 
 /** Makes an account and tries to sign the buyer in. */
 export function useRegister() {
@@ -71,16 +84,24 @@ export function useRegister() {
       } catch (error) {
         // A 401 is not an error: an address that already has an account, with another password, gets the same answer.
         if (error instanceof ApiError && error.status === 401) {
-          return { customer: null };
+          return { customer: null, signInFailed: false };
         }
-        return { customer: null, signInError: error };
+        // The server may have signed the buyer in and the answer got lost, so ask who is signed in now. Another buyer
+        // who was signed in before in this tab is not this one.
+        const current = await currentCustomerOrNull();
+        if (current !== null && current.email.toLowerCase() === input.email.toLowerCase()) {
+          return { customer: current };
+        }
+        return { customer: null, signInFailed: true, error };
       }
     },
     onSuccess: async (result) => {
       if (result.customer !== null) {
         await signedIn(result.customer);
-      } else if (result.signInError !== undefined) {
-        // The server may have signed the buyer in and the answer got lost, so ask again.
+      } else if (result.signInFailed) {
+        // Who is signed in is not known for sure, so nothing read for a buyer is kept, and the buyer and the cart
+        // are read again.
+        forgetCustomerData(queryClient);
         void queryClient.invalidateQueries({ queryKey: CUSTOMER_KEY, exact: true });
         void queryClient.invalidateQueries({ queryKey: CART_KEY });
       }
