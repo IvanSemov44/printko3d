@@ -7,7 +7,7 @@ using Storefront.Infrastructure.Email;
 namespace Storefront.IntegrationTests.Email;
 
 [Collection(MailpitCollection.Name)]
-public sealed class SmtpEmailSenderTests(MailpitFixture mailpit)
+public sealed class SmtpEmailSenderTests(MailpitFixture mailpit, MailpitWithLoginFixture mailpitWithLogin)
 {
     private const string From = "shop@example.test";
 
@@ -97,6 +97,47 @@ public sealed class SmtpEmailSenderTests(MailpitFixture mailpit)
 
         Assert.Empty(await mailpit.MessagesForAsync(recipient));
     }
+
+    [Fact]
+    public async Task Send_WithTheSignInOfTheServer_DeliversTheMessage()
+    {
+        var recipient = NewRecipient();
+        var sender = CreateSender(new CapturingLogger(), WithLogin(MailpitWithLoginFixture.Password));
+
+        await sender.SendAsync(new EmailMessage(recipient, "Order 1003", "Thank you for the order."), default);
+
+        var caught = Assert.Single(await mailpitWithLogin.MessagesForAsync(recipient));
+        Assert.Equal("Order 1003", caught.Subject);
+    }
+
+    [Fact]
+    public async Task Send_WithAWrongPassword_Throws_WithoutThePasswordOrTheUserInTheMessageOrTheLog()
+    {
+        var recipient = NewRecipient();
+        var logger = new CapturingLogger();
+        var sender = CreateSender(logger, WithLogin("wrong-made-up-password"));
+
+        var exception = await Assert.ThrowsAsync<EmailDeliveryException>(
+            () => sender.SendAsync(new EmailMessage(recipient, "Subject", "Body text"), default));
+
+        Assert.Empty(await mailpitWithLogin.MessagesForAsync(recipient));
+        foreach (var text in new[] { exception.Message, logger.AllText() })
+        {
+            Assert.DoesNotContain("wrong-made-up-password", text, StringComparison.Ordinal);
+            Assert.DoesNotContain(MailpitWithLoginFixture.User, text, StringComparison.Ordinal);
+            Assert.DoesNotContain(recipient, text, StringComparison.Ordinal);
+        }
+    }
+
+    private EmailOptions WithLogin(string password) => new()
+    {
+        Host = mailpitWithLogin.Host,
+        Port = mailpitWithLogin.Port,
+        From = From,
+        UseTls = false,
+        User = MailpitWithLoginFixture.User,
+        Password = password,
+    };
 
     /// <summary>Collects what the code writes to the log, so a test can look for what must not be there.</summary>
     private sealed class CapturingLogger : ILogger<SmtpEmailSender>

@@ -9,18 +9,30 @@ namespace Storefront.IntegrationTests.Email;
 /// A throw-away mail catcher in a container (Mailpit, MIT): it takes every message and sends nothing out, so the real SMTP
 /// code runs in tests without internet and without any account. Messages are read back through its HTTP API.
 /// </summary>
-public sealed class MailpitFixture : IAsyncLifetime
+public class MailpitFixture : IAsyncLifetime
 {
     private const int SmtpPort = 1025;
     private const int ApiPort = 8025;
 
-    private readonly IContainer _container = new ContainerBuilder("axllent/mailpit:v1.33.1")
-        .WithPortBinding(SmtpPort, true)
-        .WithPortBinding(ApiPort, true)
-        .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request
-            .ForPort(ApiPort)
-            .ForPath("/api/v1/info")))
-        .Build();
+    private readonly IContainer _container;
+
+    public MailpitFixture()
+        : this(new Dictionary<string, string>())
+    {
+    }
+
+    /// <summary>A catcher with extra Mailpit settings, for example one that only takes mail after a sign-in.</summary>
+    protected MailpitFixture(IReadOnlyDictionary<string, string> environment)
+    {
+        _container = new ContainerBuilder("axllent/mailpit:v1.33.1")
+            .WithPortBinding(SmtpPort, true)
+            .WithPortBinding(ApiPort, true)
+            .WithEnvironment(environment)
+            .WithWaitStrategy(Wait.ForUnixContainer().UntilHttpRequestIsSucceeded(request => request
+                .ForPort(ApiPort)
+                .ForPath("/api/v1/info")))
+            .Build();
+    }
 
     public string Host => _container.Hostname;
 
@@ -50,6 +62,22 @@ public sealed class MailpitFixture : IAsyncLifetime
     private sealed record Summary([property: JsonPropertyName("ID")] string Id);
 }
 
+/// <summary>
+/// A catcher that takes mail only after a sign-in with <see cref="User"/> and <see cref="Password"/>, like a real provider.
+/// Without TLS, because the test has no certificate; the sign-in itself is the same.
+/// </summary>
+public sealed class MailpitWithLoginFixture() : MailpitFixture(new Dictionary<string, string>
+{
+    ["MP_SMTP_AUTH"] = $"{User}:{Password}",
+    ["MP_SMTP_AUTH_ALLOW_INSECURE"] = "true",
+})
+{
+    public const string User = "shop-mailer";
+
+    /// <summary>Made up for the throw-away container; it opens nothing else.</summary>
+    public const string Password = "made-up-mail-password";
+}
+
 public sealed record CaughtMessage(
     [property: JsonPropertyName("Subject")] string Subject,
     [property: JsonPropertyName("Text")] string Text,
@@ -60,7 +88,7 @@ public sealed record CaughtMessage(
 public sealed record CaughtAddress([property: JsonPropertyName("Address")] string Address);
 
 [CollectionDefinition(Name)]
-public sealed class MailpitCollection : ICollectionFixture<MailpitFixture>
+public sealed class MailpitCollection : ICollectionFixture<MailpitFixture>, ICollectionFixture<MailpitWithLoginFixture>
 {
     public const string Name = "mailpit";
 }
