@@ -6,17 +6,31 @@ import {
   resendCustomerConfirmation,
   type Customer,
 } from '@storefront/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { CART_KEY } from '../../components/cartKeys';
 import { CUSTOMER_KEY } from './useCustomer';
 
+/**
+ * Forgets what was read for the buyer (the orders and anything else under `CUSTOMER_KEY`), but not the buyer: the next
+ * buyer in the same tab would see it while their own answer is on the way.
+ */
+function forgetCustomerData(queryClient: QueryClient) {
+  queryClient.removeQueries({
+    queryKey: CUSTOMER_KEY,
+    predicate: (query) => query.queryKey.length > CUSTOMER_KEY.length,
+  });
+}
+
 /** What happens when the buyer is signed in. It belongs to the mutation: it happens also when the page is already left. */
 function useSignedIn() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  return (customer: Customer) => {
+  return async (customer: Customer) => {
+    // A question about the buyer sent before the sign-in would answer "nobody" later and overwrite the buyer.
+    await queryClient.cancelQueries({ queryKey: CUSTOMER_KEY, exact: true });
+    forgetCustomerData(queryClient);
     queryClient.setQueryData(CUSTOMER_KEY, customer);
     // The cart of the account is merged with this one when the buyer signs in, so read it again.
     void queryClient.invalidateQueries({ queryKey: CART_KEY });
@@ -29,9 +43,7 @@ export function useSignIn() {
   return useMutation({
     mutationFn: (input: { email: string; password: string }) =>
       loginCustomer(input.email, input.password),
-    onSuccess: (customer) => {
-      signedIn(customer);
-    },
+    onSuccess: (customer) => signedIn(customer),
   });
 }
 
@@ -48,9 +60,9 @@ export function useRegister() {
         return null;
       }
     },
-    onSuccess: (customer) => {
+    onSuccess: async (customer) => {
       if (customer !== null) {
-        signedIn(customer);
+        await signedIn(customer);
       }
     },
   });
@@ -89,6 +101,7 @@ export function useSignOut() {
     onSettled: () => {
       // The buyer is out also when the server could not be told: the cookie is the server's, and it ends on its own.
       signedOut.current = true;
+      forgetCustomerData(queryClient);
       void navigate('/');
       void queryClient.invalidateQueries({ queryKey: CART_KEY });
     },
