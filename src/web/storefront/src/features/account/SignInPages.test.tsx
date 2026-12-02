@@ -243,13 +243,21 @@ describe('the sign-in and the registration of a buyer', () => {
     expect(location()).toBe('/account/register POP');
   });
 
-  it.each<[string, () => Response | Promise<Response>]>([
-    ['500', () => Response.json({}, { status: 500 })],
-    ['429', () => Response.json({}, { status: 429 })],
-    ['no connection', () => Promise.reject(new TypeError('Failed to fetch'))],
+  it.each<[string, () => Response | Promise<Response>, string]>([
+    [
+      '500',
+      () => Response.json({}, { status: 500 }),
+      'Не успяхме да те впишем веднага. Влез от страницата за вход.',
+    ],
+    ['429', () => Response.json({}, { status: 429 }), 'Твърде много опити'],
+    [
+      'no connection',
+      () => Promise.reject(new TypeError('Failed to fetch')),
+      'Не успяхме да те впишем веднага. Влез от страницата за вход.',
+    ],
   ])(
     'accepts the registration, says that the sign-in did not work and reads the buyer again: %s',
-    async (_, login) => {
+    async (_, login, message) => {
       const fetchMock = stubSignIn(login);
       const reads = (start: string) =>
         fetchMock.mock.calls.filter(([url]) => url.startsWith(start)).length;
@@ -264,9 +272,7 @@ describe('the sign-in and the registration of a buyer', () => {
       await sendForm(FILLED, 'Регистрирай се');
 
       expect(await screen.findByRole('status')).toHaveTextContent('Заявката е приета');
-      expect(screen.getByRole('alert')).toHaveTextContent(
-        'Не успяхме да те впишем веднага. Влез от страницата за вход.',
-      );
+      expect(screen.getByRole('alert')).toHaveTextContent(message);
       expect(within(await findContent()).getByRole('link', { name: 'Вход' })).toBeVisible();
       await waitFor(() => {
         expect(reads('/api/v1/account/me')).toBeGreaterThan(buyerReadsBefore);
@@ -275,6 +281,46 @@ describe('the sign-in and the registration of a buyer', () => {
       expect(location()).toBe('/account/register POP');
     },
   );
+
+  it('opens the profile when the sign-in after the registration worked but its answer got lost', async () => {
+    let signedIn = false;
+    stub((url) => {
+      if (url.endsWith('/register')) {
+        return new Response(null, { status: 202 });
+      }
+      if (url.endsWith('/login')) {
+        // The server signs the buyer in, and the answer does not reach the shop.
+        signedIn = true;
+        return Response.json({}, { status: 500 });
+      }
+      return signedIn ? Response.json(CUSTOMER) : Response.json({}, { status: 401 });
+    });
+    renderApp('/account/register');
+
+    await sendForm(FILLED, 'Регистрирай се');
+
+    expect(await screen.findByRole('heading', { name: 'Моят профил' })).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(location()).toContain('/account PUSH');
+  });
+
+  it('says that the sign-in did not work when another buyer is still the one signed in', async () => {
+    const other = { ...CUSTOMER, email: 'someone-else@example.test' };
+    stub((url) => {
+      if (url.endsWith('/register')) {
+        return new Response(null, { status: 202 });
+      }
+      return url.endsWith('/login') ? Response.json({}, { status: 500 }) : Response.json(other);
+    });
+    renderApp('/account/register');
+
+    await sendForm(FILLED, 'Регистрирай се');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Не успяхме да те впишем веднага. Влез от страницата за вход.',
+    );
+    expect(location()).toBe('/account/register POP');
+  });
 
   it('says why a registration was refused, and does not try to sign in', async () => {
     const fetchMock = stub(() => Response.json({}, { status: 429 }));
