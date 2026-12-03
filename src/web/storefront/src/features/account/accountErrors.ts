@@ -24,6 +24,13 @@ export function externalSignInError(code: string | null): MessageKey | undefined
   return code === null ? undefined : EXTERNAL_ERRORS[code];
 }
 
+/** The text for a sign-in that failed right after a registration for another reason than a refused password. */
+export function registerSignInFailure(error: unknown): MessageKey {
+  return error instanceof ApiError && error.status === 429
+    ? 'account.error.tooMany'
+    : 'account.register.signInFailed';
+}
+
 /** The text for a refused registration or a refused new password. */
 export function passwordFailure(error: unknown): MessageKey {
   if (!(error instanceof ApiError)) {

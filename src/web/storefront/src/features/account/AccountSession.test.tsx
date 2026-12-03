@@ -64,6 +64,7 @@ function renderSession(initialPath: string) {
         <Link to={ORDER_OF_A_PATH}>test: the order of A</Link>
         <Link to="/account/orders">test: the orders</Link>
         <Link to="/account/login">test: the sign-in</Link>
+        <Link to="/account/register">test: the registration</Link>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -82,11 +83,17 @@ function recordLocations(): string[] {
 
 /**
  * A server where A is signed in with one order, and B signs in with the form. Any other answer about orders never
- * comes: the test looks at the page while it is on the way.
+ * comes: the test looks at the page while it is on the way. With `lostSignInAnswer` the server signs B in, but the
+ * answer to the sign-in is a 500; with `lostBuyerAnswer` also the next question about the buyer gets no answer.
  */
-function stubTwoBuyers() {
+function stubTwoBuyers({ lostSignInAnswer = false, lostBuyerAnswer = false } = {}) {
   let signedIn: typeof BUYER_A | null = BUYER_A;
+  let loseBuyerAnswer = false;
   const fetchMock = stub((url, init) => {
+    if (url.endsWith('/me') && loseBuyerAnswer) {
+      loseBuyerAnswer = false;
+      return Promise.reject(new TypeError('Failed to fetch'));
+    }
     if (url.endsWith('/me')) {
       return signedIn === null
         ? Response.json({ code: 'auth.unauthenticated' }, { status: 401 })
@@ -96,9 +103,13 @@ function stubTwoBuyers() {
       signedIn = null;
       return new Response(null, { status: 204 });
     }
+    if (init?.method === 'POST' && url.endsWith('/register')) {
+      return new Response(null, { status: 202 });
+    }
     if (init?.method === 'POST' && url.endsWith('/login')) {
       signedIn = BUYER_B;
-      return Response.json(BUYER_B);
+      loseBuyerAnswer = lostBuyerAnswer;
+      return lostSignInAnswer ? Response.json({}, { status: 500 }) : Response.json(BUYER_B);
     }
     if (signedIn !== BUYER_A) {
       return new Promise<Response>(() => undefined);
@@ -218,6 +229,35 @@ describe('the cache when a buyer signs in and out', () => {
 
     expect(screen.queryByText(ORDER_OF_A_NAME)).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['the answer to the sign-in got lost', { lostSignInAnswer: true }],
+    [
+      'also the next answer about the buyer got lost',
+      { lostSignInAnswer: true, lostBuyerAnswer: true },
+    ],
+  ])(
+    'does not show the orders of the buyer before to a buyer who registered when %s',
+    async (_, lost) => {
+      const { ordersAsked } = stubTwoBuyers(lost);
+      const user = userEvent.setup();
+      renderSession('/account/orders');
+      expect(await screen.findByRole('link', { name: ORDER_OF_A_NAME })).toBeVisible();
+
+      // A is still signed in and registers B in the same tab; the server signs B in, the shop does not hear it.
+      await user.click(screen.getByRole('link', { name: 'test: the registration' }));
+      await user.type(await screen.findByLabelText('Име'), BUYER_B.displayName);
+      await user.type(screen.getByLabelText('Имейл'), BUYER_B.email);
+      await user.type(screen.getByLabelText('Парола'), 'a made-up password');
+      await user.click(screen.getByRole('button', { name: 'Регистрирай се' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('button', { name: 'Регистрирай се' })).toBeNull();
+      });
+      await openOrdersWith(user, 'test: the orders', ordersAsked);
+
+      expect(screen.queryByText(ORDER_OF_A_NAME)).not.toBeInTheDocument();
+    },
+  );
 
   it('keeps the buyer who signed in when an older question about the buyer is answered later', async () => {
     const me = later();

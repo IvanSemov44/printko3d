@@ -1,6 +1,6 @@
 import { focusField, useFormValues } from '@storefront/shared';
 import { useState, type SyntheticEvent } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FormField } from '../../components/FormField';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
@@ -18,6 +18,7 @@ export function LoginPage() {
   const [params] = useSearchParams();
   const providerError = externalSignInError(params.get('error'));
   const signIn = useSignIn();
+  const navigate = useNavigate();
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,7 +29,15 @@ export function LoginPage() {
       focusField(event.currentTarget, first);
       return;
     }
-    signIn.mutate({ email: values.email.trim(), password: values.password });
+    signIn.mutate(
+      { email: values.email.trim(), password: values.password },
+      {
+        // Called only while this page is shown: a buyer who has gone elsewhere stays there.
+        onSuccess: () => {
+          void navigate('/account');
+        },
+      },
+    );
   }
 
   return (

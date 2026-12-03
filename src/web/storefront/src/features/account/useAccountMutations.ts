@@ -1,5 +1,7 @@
 import {
+  ApiError,
   changeCustomerPassword,
+  getCurrentCustomer,
   loginCustomer,
   logoutCustomer,
   registerCustomer,
@@ -23,9 +25,11 @@ function forgetCustomerData(queryClient: QueryClient) {
   });
 }
 
-/** What happens when the buyer is signed in. It belongs to the mutation: it happens also when the page is already left. */
+/**
+ * What happens to the cache when the buyer is signed in. It belongs to the mutation: it happens also when the page is
+ * already left. Opening the profile belongs to the page, so a buyer who has gone elsewhere stays there.
+ */
 function useSignedIn() {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   return async (customer: Customer) => {
     // A question about the buyer sent before the sign-in would answer "nobody" later and overwrite the buyer.
@@ -34,7 +38,6 @@ function useSignedIn() {
     queryClient.setQueryData(CUSTOMER_KEY, customer);
     // The cart of the account is merged with this one when the buyer signs in, so read it again.
     void queryClient.invalidateQueries({ queryKey: CART_KEY });
-    void navigate('/account');
   };
 }
 
@@ -47,22 +50,60 @@ export function useSignIn() {
   });
 }
 
-/** Makes an account and tries to sign the buyer in. The result is `null` when the sign-in did not work. */
+/**
+ * What a registration ended with: the buyer signed in, or the account accepted without a sign-in. `signInFailed` is
+ * true when the sign-in failed for another reason than a refused password, and `error` is then why.
+ */
+export type RegisterResult =
+  | { customer: Customer }
+  | { customer: null; signInFailed: false }
+  | { customer: null; signInFailed: true; error: unknown };
+
+/** Who the server says is signed in now, or `null` when that cannot be told either. */
+async function currentCustomerOrNull(): Promise<Customer | null> {
+  try {
+    return await getCurrentCustomer();
+  } catch {
+    return null;
+  }
+}
+
+/** Makes an account and tries to sign the buyer in. */
 export function useRegister() {
   const signedIn = useSignedIn();
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { email: string; password: string; name: string }) => {
+    mutationFn: async (input: {
+      email: string;
+      password: string;
+      name: string;
+    }): Promise<RegisterResult> => {
       await registerCustomer(input);
       try {
-        return await loginCustomer(input.email, input.password);
-      } catch {
-        // Not an error: an address that already has an account, with another password, gets the same answer.
-        return null;
+        return { customer: await loginCustomer(input.email, input.password) };
+      } catch (error) {
+        // A 401 is not an error: an address that already has an account, with another password, gets the same answer.
+        if (error instanceof ApiError && error.status === 401) {
+          return { customer: null, signInFailed: false };
+        }
+        // The server may have signed the buyer in and the answer got lost, so ask who is signed in now. Another buyer
+        // who was signed in before in this tab is not this one.
+        const current = await currentCustomerOrNull();
+        if (current !== null && current.email.toLowerCase() === input.email.toLowerCase()) {
+          return { customer: current };
+        }
+        return { customer: null, signInFailed: true, error };
       }
     },
-    onSuccess: async (customer) => {
-      if (customer !== null) {
-        await signedIn(customer);
+    onSuccess: async (result) => {
+      if (result.customer !== null) {
+        await signedIn(result.customer);
+      } else if (result.signInFailed) {
+        // Who is signed in is not known for sure, so nothing read for a buyer is kept, and the buyer and the cart
+        // are read again.
+        forgetCustomerData(queryClient);
+        void queryClient.invalidateQueries({ queryKey: CUSTOMER_KEY, exact: true });
+        void queryClient.invalidateQueries({ queryKey: CART_KEY });
       }
     },
   });
