@@ -210,4 +210,42 @@ public sealed class ExternalLoginApiTests(PostgresFixture postgres)
         await using var context = host.Database.CreateContext();
         Assert.Empty(context.CustomerUsers);
     }
+
+    [Theory]
+    [InlineData("/signin-google")]
+    [InlineData("/signin-facebook")]
+    public async Task TheCallbackOfAProvider_WithAnAnswerThatIsNotRight_SendsTheBuyerToTheSignInWithAnError(string callback)
+    {
+        await using var host = await AuthApiHost.CreateAsync(postgres, extraSettings: BothProviders);
+
+        var response = await host.SendAsync(HttpMethod.Get, $"{callback}?code=forged&state=forged");
+
+        await AssertSentToTheSignInWithAnErrorAsync(response);
+    }
+
+    [Fact]
+    public async Task TheCallbackOfAProvider_WhenTheBuyerRefusedAtTheProvider_SendsTheBuyerToTheSignInWithAnError()
+    {
+        await using var host = await AuthApiHost.CreateAsync(postgres, extraSettings: BothProviders);
+        var start = await host.SendAsync(HttpMethod.Get, $"{Base}/google/start");
+        // The state and the correlation cookie of a real start, so the refusal is read and not stopped at the state.
+        var state = HttpUtility.ParseQueryString(LocationOf(start).Query)["state"];
+        var cookies = string.Join("; ", start.Headers.GetValues("Set-Cookie").Select(v => v.Split(';')[0]));
+
+        var response = await host.SendAsync(
+            HttpMethod.Get,
+            $"/signin-google?error=access_denied&state={Uri.EscapeDataString(state!)}",
+            cookie: cookies);
+
+        await AssertSentToTheSignInWithAnErrorAsync(response);
+    }
+
+    /// <summary>Only the code goes to the shop: no text of the exception, no name of the provider and no session.</summary>
+    private static async Task AssertSentToTheSignInWithAnErrorAsync(HttpResponseMessage response)
+    {
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Equal($"{Shop}/account/login?error=external_failed", LocationOf(response).ToString());
+        Assert.Empty(await response.Content.ReadAsStringAsync());
+        Assert.Null(CookieNamed(response, CustomerCookieName));
+    }
 }
