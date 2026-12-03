@@ -15,13 +15,25 @@ export function LoginPage() {
   const { values, setValue } = useFormValues({ email: '', password: '' });
   const [errors, setErrors] = useState<AccountErrors>({});
   // A sign-in through a provider that did not work sends the buyer back here with the reason in the address.
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const providerError = externalSignInError(params.get('error'));
   const signIn = useSignIn();
   const navigate = useNavigate();
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    // One message for one try: the error of the try before and the one from the provider go away.
+    signIn.reset();
+    if (params.has('error')) {
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          next.delete('error');
+          return next;
+        },
+        { replace: true },
+      );
+    }
     const found = validateLogin(values);
     setErrors(found);
     const first = firstInvalid(found, ['email', 'password']);

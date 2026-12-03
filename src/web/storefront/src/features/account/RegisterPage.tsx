@@ -30,6 +30,8 @@ export function RegisterPage() {
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
+    // One message for one try: the error of the server from the try before goes away.
+    register.reset();
     const found = validateRegistration(values);
     setErrors(found);
     const first = firstInvalid(found, ['name', 'email', 'password']);
