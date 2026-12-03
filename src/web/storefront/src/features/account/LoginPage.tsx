@@ -4,7 +4,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FormField } from '../../components/FormField';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
-import { externalSignInError, loginFailure } from './accountErrors';
+import { externalSignInError, isExternalSignInFailure, loginFailure } from './accountErrors';
 import { firstInvalid, validateLogin, type AccountErrors } from './accountValidation';
 import { ExternalSignInButtons } from './ExternalSignInButtons';
 import { useSignIn } from './useAccountMutations';
@@ -22,9 +22,10 @@ export function LoginPage() {
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    // One message for one try: the error of the try before and the one from the provider go away.
+    // One message for one try: the error of the try before and a failure of the provider go away. The advice to link
+    // the provider stays, as the buyer still needs it after signing in.
     signIn.reset();
-    if (params.has('error')) {
+    if (isExternalSignInFailure(params.get('error'))) {
       setParams(
         (current) => {
           const next = new URLSearchParams(current);
