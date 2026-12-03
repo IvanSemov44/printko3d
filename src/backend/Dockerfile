@@ -1,5 +1,5 @@
 # Build context is the repository root: docker build -f src/backend/Dockerfile .
-FROM mcr.microsoft.com/dotnet/sdk:10.0.103-alpine3.22 AS build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.404-alpine3.24 AS build
 WORKDIR /repo
 COPY global.json Directory.Build.props ./
 COPY src/backend/Storefront.Domain/*.csproj src/backend/Storefront.Domain/
@@ -11,7 +11,7 @@ COPY src/backend src/backend
 RUN dotnet publish src/backend/Storefront.Api/Storefront.Api.csproj \
     -c Release --no-restore -o /app
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.3-alpine3.22 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.15-alpine3.24 AS runtime
 WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_HTTP_PORTS=8080
