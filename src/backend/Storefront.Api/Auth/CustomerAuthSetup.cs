@@ -80,6 +80,7 @@ internal static class CustomerAuthSetup
                 options.SignInScheme = CustomerAuthentication.ExternalScheme;
                 // Google says whether it verified the address; only a verified one makes or joins an account.
                 options.ClaimActions.MapJsonKey("email_verified", "email_verified");
+                options.Events.OnRemoteFailure = ExternalLoginFailure.RedirectAsync;
             });
             enabled.Add(ExternalLoginOptions.GoogleName);
         }
@@ -91,6 +92,7 @@ internal static class CustomerAuthSetup
                 options.AppId = keys.Facebook.AppId;
                 options.AppSecret = keys.Facebook.AppSecret;
                 options.SignInScheme = CustomerAuthentication.ExternalScheme;
+                options.Events.OnRemoteFailure = ExternalLoginFailure.RedirectAsync;
             });
             enabled.Add(ExternalLoginOptions.FacebookName);
         }
