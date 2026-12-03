@@ -363,6 +363,30 @@ describe('the sign-in and the registration of a buyer', () => {
     },
   );
 
+  it.each(SIGN_IN_FORMS)(
+    'shows no error of the server on $path while the next try after it is still waiting for an answer',
+    async ({ path, button, fields }) => {
+      let posts = 0;
+      stub((_, init) => {
+        if (init?.method !== 'POST') {
+          return Response.json({}, { status: 401 });
+        }
+        posts += 1;
+        return posts === 1
+          ? Response.json({}, { status: 429 })
+          : new Promise<Response>(() => undefined);
+      });
+      renderApp(path);
+      await sendForm(fields, button);
+      expect(await screen.findByRole('alert')).toHaveTextContent('Твърде много опити');
+
+      await sendForm({}, button);
+
+      expect(await screen.findByRole('button', { name: /…$/ })).toBeDisabled();
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
   it.each<[string, Record<string, string>, () => Promise<void>]>([
     [
       'a wrong password',
@@ -392,6 +416,45 @@ describe('the sign-in and the registration of a buyer', () => {
 
       await expectTheTry();
       expect(screen.queryByText(providerMessage)).toBeNull();
+      // Gone from the address too, so it does not come back when the page is opened again.
+      expect(location()).toBe('/account/login REPLACE');
     },
   );
+
+  it.each<[string, Record<string, string>, () => Promise<unknown>]>([
+    [
+      'a wrong password',
+      { Имейл: FILLED.Имейл, Парола: FILLED.Парола },
+      () => screen.findByText('Грешен имейл или парола.'),
+    ],
+    [
+      'an empty form',
+      {},
+      () => waitFor(() => expect(screen.getByLabelText('Имейл')).toBeInvalid()),
+    ],
+  ])(
+    'keeps the advice to link the provider after a try with a password: %s',
+    async (_, fields, theTry) => {
+      stub(() => Response.json({ code: 'auth.invalid_credentials' }, { status: 401 }));
+      renderApp('/account/login?error=account_exists');
+      const advice = 'Вече има акаунт с този имейл.';
+      expect(await screen.findByRole('alert')).toHaveTextContent(advice);
+
+      await sendForm(fields, 'Влез');
+      await theTry();
+
+      expect(screen.getByText(advice, { exact: false })).toBeVisible();
+      expect(location()).toBe('/account/login?error=account_exists POP');
+    },
+  );
+
+  it('leaves an unknown reason in the address after a try, as nothing was shown for it', async () => {
+    stub(() => Response.json({ code: 'auth.invalid_credentials' }, { status: 401 }));
+    renderApp('/account/login?error=made-up-reason');
+
+    await sendForm({ Имейл: FILLED.Имейл, Парола: FILLED.Парола }, 'Влез');
+
+    expect(await screen.findByText('Грешен имейл или парола.')).toBeVisible();
+    expect(location()).toBe('/account/login?error=made-up-reason POP');
+  });
 });
