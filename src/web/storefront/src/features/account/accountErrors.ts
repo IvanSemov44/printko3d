@@ -24,6 +24,11 @@ export function externalSignInError(code: string | null): MessageKey | undefined
   return code === null ? undefined : EXTERNAL_ERRORS[code];
 }
 
+/** Whether the `error` says the sign-in through a provider failed. `account_exists` does not: it says what to do next. */
+export function isExternalSignInFailure(code: string | null): boolean {
+  return code !== null && code !== 'account_exists' && code in EXTERNAL_ERRORS;
+}
+
 /** The text for a sign-in that failed right after a registration for another reason than a refused password. */
 export function registerSignInFailure(error: unknown): MessageKey {
   return error instanceof ApiError && error.status === 429
