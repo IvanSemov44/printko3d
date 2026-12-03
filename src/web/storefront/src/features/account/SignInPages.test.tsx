@@ -348,18 +348,50 @@ describe('the sign-in and the registration of a buyer', () => {
   });
 
   it.each(SIGN_IN_FORMS)(
-    'keeps the error of the server on $path when the next try is not sent',
+    'shows only the error of the field on $path when the next try after an error of the server is not sent',
     async ({ path, button, fields }) => {
       stub(() => Response.json({}, { status: 429 }));
       renderApp(path);
       await sendForm(fields, button);
-      expect(await screen.findByRole('alert')).toBeVisible();
+      expect(await screen.findByRole('alert')).toHaveTextContent('Твърде много опити');
 
       await userEvent.setup().clear(screen.getByLabelText('Парола'));
       await sendForm({}, button);
 
       expect(screen.getByLabelText('Парола')).toBeInvalid();
-      expect(screen.getByRole('alert')).toHaveTextContent('Твърде много опити');
+      expect(screen.queryByRole('alert')).toBeNull();
+    },
+  );
+
+  it.each<[string, Record<string, string>, () => Promise<void>]>([
+    [
+      'a wrong password',
+      { Имейл: FILLED.Имейл, Парола: FILLED.Парола },
+      async () => {
+        expect(await screen.findByText('Грешен имейл или парола.')).toBeVisible();
+        expect(screen.getAllByRole('alert')).toHaveLength(1);
+      },
+    ],
+    [
+      'an empty form',
+      {},
+      async () => {
+        expect(await screen.findByLabelText('Имейл')).toBeInvalid();
+        expect(screen.queryByRole('alert')).toBeNull();
+      },
+    ],
+  ])(
+    'shows only the message of the try with a password after a failed provider: %s',
+    async (_, fields, expectTheTry) => {
+      stub(() => Response.json({ code: 'auth.invalid_credentials' }, { status: 401 }));
+      renderApp('/account/login?error=external_failed');
+      const providerMessage = 'Входът през външния доставчик не стана. Опитай пак.';
+      expect(await screen.findByRole('alert')).toHaveTextContent(providerMessage);
+
+      await sendForm(fields, 'Влез');
+
+      await expectTheTry();
+      expect(screen.queryByText(providerMessage)).toBeNull();
     },
   );
 });
