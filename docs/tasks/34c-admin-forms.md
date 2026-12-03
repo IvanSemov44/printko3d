@@ -14,6 +14,14 @@
   - D21: [ProductFormPage.tsx](../../src/web/admin/src/features/products/ProductFormPage.tsx) е 561 реда, от които `ProductForm` е над 400; [SettingsPage.tsx](../../src/web/admin/src/features/settings/SettingsPage.tsx) е 474, от които `SettingsForm` е над 370;
   - D24: [products.test.tsx](../../src/web/admin/src/features/products/products.test.tsx) е 1112 реда в четири `describe` (списък, форма, статус, варианти).
 
+## Ред спрямо задача 35
+
+Формите минават на react-hook-form и zod ([задача 35](35-forms-react-hook-form-zod.md), решение [0040](../decisions/0040-forms-react-hook-form-zod.md)). Решено от човека на 2026-12-02:
+
+- 34c-1, 34c-3 и 34c-4 са независими от 35 и вървят преди 35d;
+- 34c-2 (`LoginForm`) се слива с част 4 на 35d: формата минава на новия образец и полетата ѝ през `FormField` в един pull request. Филтрите на `ProductListPage` не са в 35 и остават в 34c-2;
+- 34c-5 и 34c-6 (делене на `ProductFormPage` и `SettingsPage`) чакат частите 6 и 8 на 35d, за да не делим код, който после ще се свие. След тях се решава дали деленето още трябва (D21).
+
 ## Критерии за приемане
 
 **34c-1: `FormField` в `shared` (D66)**
@@ -23,6 +31,8 @@
 - `architecture.md` сочи новото място. D66 е в „Платени“.
 
 **34c-2: всяко поле през `FormField` (D26)**
+
+Частта за `LoginForm` е в част 4 на 35d (виж „Ред спрямо задача 35“). Тук остават филтрите на `ProductListPage`.
 
 - `LoginForm` и филтрите на `ProductListPage` ползват `FormField`. Етикетът, подсказката и грешката са вързани за полето както в другите форми (`aria-describedby`, `aria-invalid`).
 - Липсващ тест за връзката „грешка ↔ поле“ на входа се пише първо, върху стария код (R6).
@@ -42,18 +52,22 @@
 
 **34c-5: `ProductFormPage` на части (D21)**
 
+Чака част 6 на 35d. После се решава дали деленето още трябва.
+
 - `ProductForm` е разделен по секции (например основни данни, категория и вид на изпълнение, SEO) и hooks в свои файлове. Всеки файл е под 250 реда.
 - Тестовете от 34c-4 минават без промяна на очакванията.
 - `ProductFormPage` е махнат от D21.
 
 **34c-6: `SettingsPage` на части (D21)**
 
+Чака част 8 на 35d. После се решава дали деленето още трябва.
+
 - Същото за `SettingsForm`. Липсващите тестове за частите, които се местят, се пишат първо (R6); `settings.test.tsx` е 431 реда и остава под 500.
 - `SettingsPage` е махнат от D21. Редът остава за `CategoryFormPage`, `VariantForm`, `ImagesSection` и `ProductListPage`.
 
 **За всички части**
 
-- Всяка част е отделен pull request, в този ред. Всяка е `refactor:` (или `test:` за 34c-4) и не променя поведение, текстове и вид.
+- Всяка част е отделен pull request, в реда от „Ред спрямо задача 35“. Всяка е `refactor:` (или `test:` за 34c-4) и не променя поведение, текстове и вид.
 - Ръчната проверка на засегнатите екрани е в описанието на pull request-а.
 
 ## Граници
