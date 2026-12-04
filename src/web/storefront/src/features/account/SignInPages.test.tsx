@@ -348,6 +348,23 @@ describe('the sign-in and the registration of a buyer', () => {
   });
 
   it.each(SIGN_IN_FORMS)(
+    'keeps the error of a field on $path while the buyer types, until the next try',
+    async ({ path, button }) => {
+      const fetchMock = stub();
+      renderApp(path);
+      await sendForm({}, button);
+      const email = screen.getByLabelText('Имейл');
+      expect(email).toBeInvalid();
+
+      await userEvent.setup().type(email, 'buyer@example.test');
+
+      expect(email).toBeInvalid();
+      expect(screen.getByText('Въведи имейл адрес.')).toBeVisible();
+      expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
+    },
+  );
+
+  it.each(SIGN_IN_FORMS)(
     'shows only the error of the field on $path when the next try after an error of the server is not sent',
     async ({ path, button, fields }) => {
       stub(() => Response.json({}, { status: 429 }));

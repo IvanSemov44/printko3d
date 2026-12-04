@@ -1,13 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { validateLogin, validateRegistration, type AccountErrors } from './accountValidation';
+import type { z } from 'zod';
+import { formMessages } from '../../i18n';
+import {
+  loginSchema,
+  registrationSchema,
+  type AccountErrors,
+  type AccountField,
+} from './accountValidation';
 
 const EMAIL = 'buyer@example.test';
 const PASSWORD = 'a made-up password';
 /** A non-breaking space, which trim() removes too. */
 const NBSP = String.fromCharCode(0xa0);
 
+/** The errors of a schema as the form shows them: the text key of the first failed check of each field. */
+function errorsOf(schema: z.ZodType, values: unknown): AccountErrors {
+  const result = schema.safeParse(values);
+  const errors: AccountErrors = {};
+  for (const issue of result.error?.issues ?? []) {
+    const field = issue.path[0] as AccountField;
+    errors[field] ??= formMessages.read(issue);
+  }
+  return errors;
+}
+
 function loginErrors(values: { email: string; password: string }): AccountErrors {
-  return validateLogin(values);
+  return errorsOf(loginSchema, values);
 }
 
 function registrationErrors(values: {
@@ -15,7 +33,7 @@ function registrationErrors(values: {
   email: string;
   password: string;
 }): AccountErrors {
-  return validateRegistration(values);
+  return errorsOf(registrationSchema, values);
 }
 
 describe('the sign-in form', () => {

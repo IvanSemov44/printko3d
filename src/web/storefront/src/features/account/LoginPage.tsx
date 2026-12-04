@@ -1,27 +1,47 @@
-import { focusField, useFormValues } from '@storefront/shared';
-import { useState, type SyntheticEvent } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import type { SyntheticEvent } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { FormField } from '../../components/FormField';
+import { formMessages } from '../../i18n';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
 import { externalSignInError, isExternalSignInFailure, loginFailure } from './accountErrors';
-import { firstInvalid, validateLogin, type AccountErrors } from './accountValidation';
+import { loginSchema } from './accountValidation';
 import { ExternalSignInButtons } from './ExternalSignInButtons';
 import { useSignIn } from './useAccountMutations';
+
+const { read } = formMessages;
 
 /** `/account/login`. Signs the buyer in with an email and a password (decision 0039). The page is kept out of search results. */
 export function LoginPage() {
   const t = useT();
-  const { values, setValue } = useFormValues({ email: '', password: '' });
-  const [errors, setErrors] = useState<AccountErrors>({});
+  // The errors of the fields stay until the next try, as the buyer types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+    reValidateMode: 'onSubmit',
+  });
   // A sign-in through a provider that did not work sends the buyer back here with the reason in the address.
   const [params, setParams] = useSearchParams();
   const providerError = externalSignInError(params.get('error'));
   const signIn = useSignIn();
   const navigate = useNavigate();
 
+  const send = handleSubmit((input) => {
+    signIn.mutate(input, {
+      // Called only while this page is shown: a buyer who has gone elsewhere stays there.
+      onSuccess: () => {
+        void navigate('/account');
+      },
+    });
+  });
+
   function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
     // One message for one try: the error of the try before and a failure of the provider go away. The advice to link
     // the provider stays, as the buyer still needs it after signing in.
     signIn.reset();
@@ -35,23 +55,11 @@ export function LoginPage() {
         { replace: true },
       );
     }
-    const found = validateLogin(values);
-    setErrors(found);
-    const first = firstInvalid(found, ['email', 'password']);
-    if (first !== undefined) {
-      focusField(event.currentTarget, first);
-      return;
-    }
-    signIn.mutate(
-      { email: values.email.trim(), password: values.password },
-      {
-        // Called only while this page is shown: a buyer who has gone elsewhere stays there.
-        onSuccess: () => {
-          void navigate('/account');
-        },
-      },
-    );
+    void send(event);
   }
+
+  const emailError = read(errors.email);
+  const passwordError = read(errors.password);
 
   return (
     <>
@@ -64,35 +72,24 @@ export function LoginPage() {
           id="login-email"
           name="email"
           label={t('account.email')}
-          error={errors.email === undefined ? undefined : t(errors.email)}
+          error={emailError === undefined ? undefined : t(emailError)}
         >
           {(control) => (
-            <input
-              {...control}
-              type="email"
-              autoComplete="email"
-              value={values.email}
-              onChange={(event) => {
-                setValue('email', event.target.value);
-              }}
-            />
+            <input {...control} {...register('email')} type="email" autoComplete="email" />
           )}
         </FormField>
         <FormField
           id="login-password"
           name="password"
           label={t('account.password')}
-          error={errors.password === undefined ? undefined : t(errors.password)}
+          error={passwordError === undefined ? undefined : t(passwordError)}
         >
           {(control) => (
             <input
               {...control}
+              {...register('password')}
               type="password"
               autoComplete="current-password"
-              value={values.password}
-              onChange={(event) => {
-                setValue('password', event.target.value);
-              }}
             />
           )}
         </FormField>
