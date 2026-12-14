@@ -1,6 +1,10 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterEach, vi } from 'vitest';
+
+// The pages are loaded lazily, and the first test of a file loads the page and the form libraries it uses. Under a
+// full parallel run that can take longer than the default second, so the waits get three.
+configure({ asyncUtilTimeout: 3000 });
 
 // jsdom does not implement scrolling.
 Element.prototype.scrollIntoView = vi.fn();

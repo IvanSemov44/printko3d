@@ -64,3 +64,4 @@
 - [0037 – Админ: поръчки, отказ от платена поръчка и връщане на пари на ръка](0037-admin-orders-refusal-and-refund-by-hand.md)
 - [0038 – Админ панел: рамка, цветове на статусите и брояч по статус](0038-admin-panel-frame-status-colours-and-counts.md)
 - [0039 – Клиентски акаунти: парола и социален вход, отделно от администратора](0039-customer-accounts-password-and-social-login.md)
+- [0040 – Форми с react-hook-form и схеми от zod](0040-forms-react-hook-form-zod.md)

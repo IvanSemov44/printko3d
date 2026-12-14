@@ -1,19 +1,17 @@
-import { focusField, useFormValues } from '@storefront/shared';
+import { zodResolver } from '@hookform/resolvers/zod';
 import { useState, type SyntheticEvent } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link, useNavigate } from 'react-router';
 import { FormField } from '../../components/FormField';
+import { formMessages, type MessageKey } from '../../i18n';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
-import type { MessageKey } from '../../i18n';
 import { passwordFailure, registerSignInFailure } from './accountErrors';
-import {
-  firstInvalid,
-  PASSWORD_MIN_LENGTH,
-  validateRegistration,
-  type AccountErrors,
-} from './accountValidation';
+import { PASSWORD_MIN_LENGTH, registrationSchema } from './accountValidation';
 import { ExternalSignInButtons } from './ExternalSignInButtons';
 import { useRegister } from './useAccountMutations';
+
+const { read } = formMessages;
 
 /**
  * `/account/register`. Makes an account (decision 0039). The answer is the same for an address that already has one, so the
@@ -21,39 +19,40 @@ import { useRegister } from './useAccountMutations';
  */
 export function RegisterPage() {
   const t = useT();
-  const { values, setValue } = useFormValues({ name: '', email: '', password: '' });
-  const [errors, setErrors] = useState<AccountErrors>({});
+  // The errors of the fields stay until the next try, as the buyer types (decision 0040).
+  const {
+    register: field,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(registrationSchema),
+    defaultValues: { name: '', email: '', password: '' },
+    reValidateMode: 'onSubmit',
+  });
   // Set when the account is accepted but the buyer is not signed in; `failure` when that was not a refused password.
   const [accepted, setAccepted] = useState<{ failure: MessageKey | null } | null>(null);
   const register = useRegister();
   const navigate = useNavigate();
 
+  const send = handleSubmit((input) => {
+    register.mutate(input, {
+      // Called only while this page is shown: a buyer who has gone elsewhere stays there.
+      onSuccess: (result) => {
+        if (result.customer !== null) {
+          void navigate('/account');
+        } else {
+          setAccepted({
+            failure: result.signInFailed ? registerSignInFailure(result.error) : null,
+          });
+        }
+      },
+    });
+  });
+
   function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
     // One message for one try: the error of the server from the try before goes away.
     register.reset();
-    const found = validateRegistration(values);
-    setErrors(found);
-    const first = firstInvalid(found, ['name', 'email', 'password']);
-    if (first !== undefined) {
-      focusField(event.currentTarget, first);
-      return;
-    }
-    register.mutate(
-      { email: values.email.trim(), password: values.password, name: values.name.trim() },
-      {
-        // Called only while this page is shown: a buyer who has gone elsewhere stays there.
-        onSuccess: (result) => {
-          if (result.customer !== null) {
-            void navigate('/account');
-          } else {
-            setAccepted({
-              failure: result.signInFailed ? registerSignInFailure(result.error) : null,
-            });
-          }
-        },
-      },
-    );
+    void send(event);
   }
 
   if (accepted !== null) {
@@ -70,6 +69,10 @@ export function RegisterPage() {
     );
   }
 
+  const nameError = read(errors.name);
+  const emailError = read(errors.email);
+  const passwordError = read(errors.password);
+
   return (
     <>
       <PageMeta pageTitle={t('account.register.title')} noindex />
@@ -80,36 +83,18 @@ export function RegisterPage() {
           id="register-name"
           name="name"
           label={t('account.name')}
-          error={errors.name === undefined ? undefined : t(errors.name)}
+          error={nameError === undefined ? undefined : t(nameError)}
         >
-          {(control) => (
-            <input
-              {...control}
-              type="text"
-              autoComplete="name"
-              value={values.name}
-              onChange={(event) => {
-                setValue('name', event.target.value);
-              }}
-            />
-          )}
+          {(control) => <input {...control} {...field('name')} type="text" autoComplete="name" />}
         </FormField>
         <FormField
           id="register-email"
           name="email"
           label={t('account.email')}
-          error={errors.email === undefined ? undefined : t(errors.email)}
+          error={emailError === undefined ? undefined : t(emailError)}
         >
           {(control) => (
-            <input
-              {...control}
-              type="email"
-              autoComplete="email"
-              value={values.email}
-              onChange={(event) => {
-                setValue('email', event.target.value);
-              }}
-            />
+            <input {...control} {...field('email')} type="email" autoComplete="email" />
           )}
         </FormField>
         <FormField
@@ -117,17 +102,14 @@ export function RegisterPage() {
           name="password"
           label={t('account.password')}
           hint={t('account.passwordHint', { count: PASSWORD_MIN_LENGTH })}
-          error={errors.password === undefined ? undefined : t(errors.password)}
+          error={passwordError === undefined ? undefined : t(passwordError)}
         >
           {(control) => (
             <input
               {...control}
+              {...field('password')}
               type="password"
               autoComplete="new-password"
-              value={values.password}
-              onChange={(event) => {
-                setValue('password', event.target.value);
-              }}
             />
           )}
         </FormField>

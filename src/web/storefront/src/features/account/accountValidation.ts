@@ -1,4 +1,7 @@
-import type { MessageKey } from '../../i18n';
+import { z } from 'zod';
+import { formMessages, type MessageKey } from '../../i18n';
+
+const { key } = formMessages;
 
 /** The shortest password the server accepts (rule 8). The server decides; this only saves a request. */
 export const PASSWORD_MIN_LENGTH = 12;
@@ -11,26 +14,24 @@ export function looksLikeEmail(typed: string): boolean {
   return /^\S+@\S+\.\S+$/.test(typed.trim());
 }
 
-export function validateRegistration(values: {
-  name: string;
-  email: string;
-  password: string;
-}): AccountErrors {
-  return {
-    ...(values.name.trim() === '' ? { name: 'account.error.nameRequired' as const } : {}),
-    ...(looksLikeEmail(values.email) ? {} : { email: 'account.error.emailInvalid' as const }),
-    ...(values.password.length < PASSWORD_MIN_LENGTH
-      ? { password: 'account.error.passwordTooShort' as const }
-      : {}),
-  };
-}
+/** The email is sent without the spaces around it; only its shape is checked, as in `looksLikeEmail`. */
+const email = z
+  .string()
+  .trim()
+  .regex(/^\S+@\S+\.\S+$/, key('account.error.emailInvalid'));
 
-export function validateLogin(values: { email: string; password: string }): AccountErrors {
-  return {
-    ...(looksLikeEmail(values.email) ? {} : { email: 'account.error.emailInvalid' as const }),
-    ...(values.password === '' ? { password: 'account.error.passwordRequired' as const } : {}),
-  };
-}
+/** Sign-in (decision 0040). The password is sent as it was typed: the server decides whether it is right. */
+export const loginSchema = z.object({
+  email,
+  password: z.string().min(1, key('account.error.passwordRequired')),
+});
+
+/** Registration (decision 0040). The name is sent without the spaces around it. */
+export const registrationSchema = z.object({
+  name: z.string().trim().min(1, key('account.error.nameRequired')),
+  email,
+  password: z.string().min(PASSWORD_MIN_LENGTH, key('account.error.passwordTooShort')),
+});
 
 export function validatePasswordChange(values: {
   currentPassword: string;
