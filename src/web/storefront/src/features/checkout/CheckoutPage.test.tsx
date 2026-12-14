@@ -465,6 +465,22 @@ describe('checkout page', () => {
     expect(screen.getByLabelText('Град')).not.toHaveAttribute('aria-invalid');
   });
 
+  it('moves the focus to the first field the server refused, in the order of the form', async () => {
+    const orders = vi.fn<OrdersHandler>(() =>
+      problem(400, 'validation.failed', { termsAccepted: ['bad'], phone: ['bad'] }),
+    );
+    const user = userEvent.setup();
+    await openCheckout(fakeServer({ initial: LINES }), orders);
+    await fill(user);
+    await acceptTerms(user);
+
+    await submit(user);
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Телефон')).toHaveFocus();
+    });
+  });
+
   it('says a general thing, not what the server said, when anything else goes wrong', async () => {
     const orders = vi.fn<OrdersHandler>(() => problem(500, 'internal.secret_detail'));
     const user = userEvent.setup();
