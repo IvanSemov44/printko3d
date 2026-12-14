@@ -1,12 +1,16 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError, resetCustomerPassword } from '@storefront/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useState, type SyntheticEvent } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
 import { FormField } from '../../components/FormField';
+import { formMessages } from '../../i18n';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
 import { passwordFailure } from './accountErrors';
-import { PASSWORD_MIN_LENGTH } from './accountValidation';
+import { PASSWORD_MIN_LENGTH, resetPasswordSchema } from './accountValidation';
+
+const { read } = formMessages;
 
 /**
  * `/account/reset-password?email=…&token=…`. The link of the email for a new password (decision 0039). The link works once. The
@@ -17,30 +21,30 @@ export function ResetPasswordPage() {
   const [params] = useSearchParams();
   const email = params.get('email') ?? '';
   const token = params.get('token') ?? '';
-  const [password, setPassword] = useState('');
-  const [tooShort, setTooShort] = useState(false);
+  // The error of the field stays until the next try, as the buyer types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(resetPasswordSchema),
+    defaultValues: { password: '' },
+    reValidateMode: 'onSubmit',
+  });
   const reset = useMutation({
-    mutationFn: () => resetCustomerPassword({ email, token, newPassword: password }),
+    mutationFn: (newPassword: string) => resetCustomerPassword({ email, token, newPassword }),
   });
 
-  function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const short = password.length < PASSWORD_MIN_LENGTH;
-    setTooShort(short);
-    if (short) {
-      const element = event.currentTarget.elements.namedItem('password');
-      if (element instanceof HTMLElement) {
-        element.focus();
-      }
-      return;
-    }
-    reset.mutate();
-  }
+  const submit = handleSubmit((input) => {
+    reset.mutate(input.password);
+  });
 
   const linkProblem =
     email === '' ||
     token === '' ||
     (reset.error instanceof ApiError && reset.error.code === 'account.token_invalid');
+
+  const passwordError = read(errors.password);
 
   return (
     <>
@@ -61,24 +65,27 @@ export function ResetPasswordPage() {
           </Link>
         </>
       ) : (
-        <form noValidate onSubmit={submit} className="checkout-fields">
+        <form
+          noValidate
+          onSubmit={(event) => {
+            void submit(event);
+          }}
+          className="checkout-fields"
+        >
           {reset.isError && <p role="alert">{t(passwordFailure(reset.error))}</p>}
           <FormField
             id="reset-password"
             name="password"
             label={t('account.password.new')}
             hint={t('account.passwordHint', { count: PASSWORD_MIN_LENGTH })}
-            error={tooShort ? t('account.error.passwordTooShort') : undefined}
+            error={passwordError === undefined ? undefined : t(passwordError)}
           >
             {(control) => (
               <input
                 {...control}
                 type="password"
                 autoComplete="new-password"
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                }}
+                {...register('password')}
               />
             )}
           </FormField>

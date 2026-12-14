@@ -1,15 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { formMessages } from '../../i18n';
+import { formMessages, type MessageKey } from '../../i18n';
 import {
-  looksLikeEmail,
+  forgotPasswordSchema,
   loginSchema,
-  PASSWORD_MIN_LENGTH,
+  passwordChangeSchema,
   registrationSchema,
-  validatePasswordChange,
-  type AccountErrors,
-  type AccountField,
+  resetPasswordSchema,
 } from './accountValidation';
+
+type AccountField = 'name' | 'email' | 'password' | 'currentPassword';
+type AccountErrors = Partial<Record<AccountField, MessageKey>>;
 
 const EMAIL = 'buyer@example.test';
 const PASSWORD = 'a made-up password';
@@ -40,20 +41,18 @@ function registrationErrors(values: {
 }
 
 function forgotPasswordErrors(values: { email: string }): AccountErrors {
-  return looksLikeEmail(values.email) ? {} : { email: 'account.error.emailInvalid' };
+  return errorsOf(forgotPasswordSchema, values);
 }
 
 function resetPasswordErrors(values: { password: string }): AccountErrors {
-  return values.password.length < PASSWORD_MIN_LENGTH
-    ? { password: 'account.error.passwordTooShort' }
-    : {};
+  return errorsOf(resetPasswordSchema, values);
 }
 
 function passwordChangeErrors(values: {
   currentPassword: string;
   password: string;
 }): AccountErrors {
-  return validatePasswordChange(values);
+  return errorsOf(passwordChangeSchema, values);
 }
 
 describe('the sign-in form', () => {
