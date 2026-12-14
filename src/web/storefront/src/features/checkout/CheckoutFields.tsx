@@ -1,15 +1,21 @@
+import type { FieldErrors, UseFormClearErrors, UseFormRegister } from 'react-hook-form';
 import { FormField } from '../../components/FormField';
+import { formMessages } from '../../i18n';
 import { useT } from '../store-settings/useStoreSettings';
-import type { CheckoutErrors, CheckoutValues } from './checkoutValidation';
+import type { CheckoutValues } from './checkoutValidation';
+
+const { read } = formMessages;
+
+type TextField = Exclude<keyof CheckoutValues, 'termsAccepted'>;
 
 interface CheckoutFieldsProps {
-  values: CheckoutValues;
-  errors: CheckoutErrors;
-  onChange: (field: keyof CheckoutValues, value: string) => void;
+  register: UseFormRegister<CheckoutValues>;
+  clearErrors: UseFormClearErrors<CheckoutValues>;
+  errors: FieldErrors<CheckoutValues>;
 }
 
 interface FieldSpec {
-  field: keyof CheckoutValues;
+  field: TextField;
   id: string;
   label: Parameters<ReturnType<typeof useT>>[0];
   type: 'text' | 'email' | 'tel';
@@ -67,12 +73,12 @@ const ADDRESS: readonly FieldSpec[] = [
 ];
 
 /** Contact and address of the buyer. The country is always Bulgaria for now, so it is not asked. */
-export function CheckoutFields({ values, errors, onChange }: CheckoutFieldsProps) {
+export function CheckoutFields({ register, clearErrors, errors }: CheckoutFieldsProps) {
   const t = useT();
 
   const render = (specs: readonly FieldSpec[]) =>
     specs.map((spec) => {
-      const errorKey = errors[spec.field];
+      const errorKey = read(errors[spec.field]);
       return (
         <FormField
           key={spec.field}
@@ -87,10 +93,12 @@ export function CheckoutFields({ values, errors, onChange }: CheckoutFieldsProps
               type={spec.type}
               inputMode={spec.inputMode}
               autoComplete={spec.autoComplete}
-              value={values[spec.field]}
-              onChange={(event) => {
-                onChange(spec.field, event.target.value);
-              }}
+              {...register(spec.field, {
+                // The error of a field goes away as soon as the buyer changes it; the form judges again on the next try.
+                onChange: () => {
+                  clearErrors(spec.field);
+                },
+              })}
             />
           )}
         </FormField>

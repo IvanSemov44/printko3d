@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { validateCheckout, type CheckoutValues } from './checkoutValidation';
+import { formMessages, type MessageKey } from '../../i18n';
+import { checkoutSchema, type CheckoutField, type CheckoutValues } from './checkoutValidation';
 
-const VALID: CheckoutValues = {
+type TextValues = Omit<CheckoutValues, 'termsAccepted'>;
+type CheckoutErrors = Partial<Record<CheckoutField, MessageKey>>;
+
+const VALID: TextValues = {
   name: 'Test Buyer',
   email: 'buyer@example.test',
   phone: '+359 88 000 0000',
@@ -10,7 +14,18 @@ const VALID: CheckoutValues = {
   postalCode: '1000',
 };
 
-describe('validateCheckout', () => {
+/** The errors of the schema as the form shows them: the text key of the first failed check of each field. */
+function validateCheckout(values: TextValues, termsAccepted: boolean): CheckoutErrors {
+  const result = checkoutSchema.safeParse({ ...values, termsAccepted });
+  const errors: CheckoutErrors = {};
+  for (const issue of result.error?.issues ?? []) {
+    const field = issue.path[0] as CheckoutField;
+    errors[field] ??= formMessages.read(issue);
+  }
+  return errors;
+}
+
+describe('checkoutSchema', () => {
   it('accepts a complete form with the terms accepted', () => {
     expect(validateCheckout(VALID, true)).toEqual({});
   });
