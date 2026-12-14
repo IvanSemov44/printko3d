@@ -269,6 +269,26 @@ describe('checkout page', () => {
     expect(ordersSent(orders)).toBe(0);
   });
 
+  it('takes away the error of a field as soon as the buyer changes it, and leaves the others', async () => {
+    const user = userEvent.setup();
+    await openCheckout();
+    await submit(user);
+
+    await user.type(screen.getByLabelText('Име и фамилия'), 'T');
+    await acceptTerms(user);
+
+    const name = screen.getByLabelText('Име и фамилия');
+    expect(name).not.toHaveAttribute('aria-invalid');
+    expect(name).not.toHaveAccessibleDescription('Попълни полето.');
+    expect(
+      screen.getByRole('checkbox', { name: 'Съгласен съм с Общите условия' }),
+    ).not.toHaveAttribute('aria-invalid');
+    expect(
+      screen.queryByText('Трябва да приемеш Общите условия, за да поръчаш.'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Имейл')).toHaveAccessibleDescription('Попълни полето.');
+  });
+
   it('explains a wrong email and a wrong postal code in plain words', async () => {
     const user = userEvent.setup();
     await openCheckout();
