@@ -1,12 +1,16 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { requestPasswordReset } from '@storefront/shared';
 import { useMutation } from '@tanstack/react-query';
-import { useState, type SyntheticEvent } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { FormField } from '../../components/FormField';
+import { formMessages } from '../../i18n';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
 import { passwordFailure } from './accountErrors';
-import { looksLikeEmail } from './accountValidation';
+import { forgotPasswordSchema } from './accountValidation';
+
+const { read } = formMessages;
 
 /**
  * `/account/forgot-password`. Asks for the link for a new password (decision 0039). The answer is the same for an address that has
@@ -14,23 +18,23 @@ import { looksLikeEmail } from './accountValidation';
  */
 export function ForgotPasswordPage() {
   const t = useT();
-  const [email, setEmail] = useState('');
-  const [invalid, setInvalid] = useState(false);
-  const ask = useMutation({ mutationFn: () => requestPasswordReset(email.trim()) });
+  // The error of the field stays until the next try, as the buyer types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(forgotPasswordSchema),
+    defaultValues: { email: '' },
+    reValidateMode: 'onSubmit',
+  });
+  const ask = useMutation({ mutationFn: (email: string) => requestPasswordReset(email) });
 
-  function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const bad = !looksLikeEmail(email);
-    setInvalid(bad);
-    if (bad) {
-      const element = event.currentTarget.elements.namedItem('email');
-      if (element instanceof HTMLElement) {
-        element.focus();
-      }
-      return;
-    }
-    ask.mutate();
-  }
+  const submit = handleSubmit((input) => {
+    ask.mutate(input.email);
+  });
+
+  const emailError = read(errors.email);
 
   return (
     <>
@@ -44,25 +48,23 @@ export function ForgotPasswordPage() {
           </Link>
         </>
       ) : (
-        <form noValidate onSubmit={submit} className="checkout-fields">
+        <form
+          noValidate
+          onSubmit={(event) => {
+            void submit(event);
+          }}
+          className="checkout-fields"
+        >
           <p>{t('account.forgot.intro')}</p>
           {ask.isError && <p role="alert">{t(passwordFailure(ask.error))}</p>}
           <FormField
             id="forgot-email"
             name="email"
             label={t('account.email')}
-            error={invalid ? t('account.error.emailInvalid') : undefined}
+            error={emailError === undefined ? undefined : t(emailError)}
           >
             {(control) => (
-              <input
-                {...control}
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                }}
-              />
+              <input {...control} {...register('email')} type="email" autoComplete="email" />
             )}
           </FormField>
           <button type="submit" className="button" disabled={ask.isPending}>

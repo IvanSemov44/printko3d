@@ -1,37 +1,49 @@
-import { focusField, useFormValues } from '@storefront/shared';
-import { useState, type SyntheticEvent } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import type { SyntheticEvent } from 'react';
+import { useForm } from 'react-hook-form';
 import { FormField } from '../../components/FormField';
+import { formMessages } from '../../i18n';
 import { useT } from '../store-settings/useStoreSettings';
 import { passwordFailure } from './accountErrors';
-import { firstInvalid, validatePasswordChange, type AccountErrors } from './accountValidation';
+import { passwordChangeSchema } from './accountValidation';
 import { useChangePassword } from './useAccountMutations';
+
+const { read } = formMessages;
 
 export function PasswordForm() {
   const t = useT();
-  const { values, setValue } = useFormValues({ currentPassword: '', password: '' });
-  const [errors, setErrors] = useState<AccountErrors>({});
+  // The errors of the fields stay until the next try, as the buyer types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    reset: resetFields,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(passwordChangeSchema),
+    defaultValues: { currentPassword: '', password: '' },
+    reValidateMode: 'onSubmit',
+  });
   const change = useChangePassword();
 
-  function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    change.reset();
-    const found = validatePasswordChange(values);
-    setErrors(found);
-    const first = firstInvalid(found, ['currentPassword', 'password']);
-    if (first !== undefined) {
-      focusField(event.currentTarget, first);
-      return;
-    }
+  const send = handleSubmit((input) => {
     change.mutate(
-      { currentPassword: values.currentPassword, newPassword: values.password },
+      { currentPassword: input.currentPassword, newPassword: input.password },
       {
         onSuccess: () => {
-          setValue('currentPassword', '');
-          setValue('password', '');
+          resetFields();
         },
       },
     );
+  });
+
+  function submit(event: SyntheticEvent<HTMLFormElement>) {
+    // One message for one try: the error or the success of the try before goes away.
+    change.reset();
+    void send(event);
   }
+
+  const currentPasswordError = read(errors.currentPassword);
+  const passwordError = read(errors.password);
 
   return (
     <form noValidate onSubmit={submit} className="checkout-fields" aria-labelledby="password-title">
@@ -42,17 +54,14 @@ export function PasswordForm() {
         id="current-password"
         name="currentPassword"
         label={t('account.password.current')}
-        error={errors.currentPassword === undefined ? undefined : t(errors.currentPassword)}
+        error={currentPasswordError === undefined ? undefined : t(currentPasswordError)}
       >
         {(control) => (
           <input
             {...control}
+            {...register('currentPassword')}
             type="password"
             autoComplete="current-password"
-            value={values.currentPassword}
-            onChange={(event) => {
-              setValue('currentPassword', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -60,17 +69,14 @@ export function PasswordForm() {
         id="new-password"
         name="password"
         label={t('account.password.new')}
-        error={errors.password === undefined ? undefined : t(errors.password)}
+        error={passwordError === undefined ? undefined : t(passwordError)}
       >
         {(control) => (
           <input
             {...control}
+            {...register('password')}
             type="password"
             autoComplete="new-password"
-            value={values.password}
-            onChange={(event) => {
-              setValue('password', event.target.value);
-            }}
           />
         )}
       </FormField>
