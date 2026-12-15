@@ -1,47 +1,51 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { findOrder, findOrderByToken, type Order } from '@storefront/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState, type SyntheticEvent } from 'react';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
 import { FormField } from '../../components/FormField';
+import { formMessages } from '../../i18n';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
-import { looksLikeEmail, myOrderFailure, parseOrderNumber } from './myOrderFailure';
+import { myOrderFailure } from './myOrderFailure';
+import { myOrderSchema } from './myOrderValidation';
 import { OrderView } from './OrderView';
 
-type FieldError = 'myOrder.error.numberInvalid' | 'myOrder.error.emailInvalid';
+const { read } = formMessages;
 
 function LookupForm({ onFound }: { onFound: (order: Order) => void }) {
   const t = useT();
-  const [number, setNumber] = useState('');
-  const [email, setEmail] = useState('');
-  const [errors, setErrors] = useState<{ number?: FieldError; email?: FieldError }>({});
+  // The error of the field stays until the next try, as the buyer types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(myOrderSchema),
+    defaultValues: { number: '', email: '' },
+    reValidateMode: 'onSubmit',
+  });
   const search = useMutation({
-    mutationFn: ({ orderNumber, address }: { orderNumber: number; address: string }) =>
-      findOrder(orderNumber, address.trim()),
+    mutationFn: ({ number, email }: { number: number; email: string }) => findOrder(number, email),
     onSuccess: onFound,
   });
 
-  function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const orderNumber = parseOrderNumber(number);
-    const found = {
-      ...(orderNumber === null ? { number: 'myOrder.error.numberInvalid' as const } : {}),
-      ...(looksLikeEmail(email) ? {} : { email: 'myOrder.error.emailInvalid' as const }),
-    };
-    setErrors(found);
-    if (orderNumber === null || found.email !== undefined) {
-      const first = orderNumber === null ? 'number' : 'email';
-      const element = event.currentTarget.elements.namedItem(first);
-      if (element instanceof HTMLElement) {
-        element.focus();
-      }
-      return;
-    }
-    search.mutate({ orderNumber, address: email });
-  }
+  const submit = handleSubmit((input) => {
+    search.mutate(input);
+  });
+
+  const numberError = read(errors.number);
+  const emailError = read(errors.email);
 
   return (
-    <form noValidate onSubmit={submit} className="checkout-fields">
+    <form
+      noValidate
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+      className="checkout-fields"
+    >
       <p>{t('myOrder.intro')}</p>
       {search.isError && <p role="alert">{t(myOrderFailure(search.error))}</p>}
       <FormField
@@ -49,18 +53,15 @@ function LookupForm({ onFound }: { onFound: (order: Order) => void }) {
         name="number"
         label={t('myOrder.number')}
         hint={t('myOrder.numberHint')}
-        error={errors.number === undefined ? undefined : t(errors.number)}
+        error={numberError === undefined ? undefined : t(numberError)}
       >
         {(control) => (
           <input
             {...control}
+            {...register('number')}
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            value={number}
-            onChange={(event) => {
-              setNumber(event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -68,18 +69,10 @@ function LookupForm({ onFound }: { onFound: (order: Order) => void }) {
         id="my-order-email"
         name="email"
         label={t('myOrder.email')}
-        error={errors.email === undefined ? undefined : t(errors.email)}
+        error={emailError === undefined ? undefined : t(emailError)}
       >
         {(control) => (
-          <input
-            {...control}
-            type="email"
-            autoComplete="email"
-            value={email}
-            onChange={(event) => {
-              setEmail(event.target.value);
-            }}
-          />
+          <input {...control} {...register('email')} type="email" autoComplete="email" />
         )}
       </FormField>
       <button type="submit" className="button" disabled={search.isPending}>
