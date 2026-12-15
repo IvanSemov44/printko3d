@@ -1,19 +1,19 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ApiError,
   MIN_PRIMARY_COLOR_CONTRAST,
-  focusField,
   hasEnoughPrimaryColorContrast,
   isHexColor,
   primaryColorContrast,
   readableTextColor,
-  useFormValues,
   type AdminStoreSettings,
   type StoreSettingsInput,
 } from '@storefront/shared';
-import { useState, type SubmitEvent } from 'react';
+import { useState } from 'react';
+import { useForm, useWatch } from 'react-hook-form';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { FormField } from '../../components/FormField';
-import { t, type MessageKey } from '../../i18n';
+import { formMessages, t, type MessageKey } from '../../i18n';
 import {
   CURRENCIES,
   LOCALES,
@@ -21,13 +21,15 @@ import {
   SERVER_REJECTED_KEYS,
   SETTINGS_FIELD_ORDER,
   isSettingsField,
-  validateSettings,
-  type SettingsFormErrors,
+  settingsSchema,
 } from './settingsValidation';
 import { useAdminStoreSettings, useSaveStoreSettings } from './useStoreSettings';
 
+const { read } = formMessages;
+
 /** The translated message of a field, or undefined when the field has no error. */
-function message(key: MessageKey | undefined): string | undefined {
+function message(error: { readonly message?: string } | undefined): string | undefined {
+  const key = read(error);
   return key === undefined ? undefined : t(key);
 }
 
@@ -62,42 +64,57 @@ interface FormProps {
 
 function SettingsForm({ settings, onReload }: FormProps) {
   const save = useSaveStoreSettings();
-  const { values, setValue } = useFormValues({
-    storeName: settings.storeName,
-    defaultCurrency: settings.defaultCurrency,
-    defaultLocale: settings.defaultLocale,
-    contactEmail: settings.contactEmail,
-    contactPhone: settings.contactPhone,
-    primaryColor: settings.primaryColor,
+  // The error of the field stays until the next try, as the administrator types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    setError,
+    control,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(settingsSchema),
+    defaultValues: {
+      storeName: settings.storeName,
+      defaultCurrency: settings.defaultCurrency,
+      defaultLocale: settings.defaultLocale,
+      contactEmail: settings.contactEmail,
+      contactPhone: settings.contactPhone,
+      primaryColor: settings.primaryColor,
+      isDemo: settings.isDemo,
+    },
+    reValidateMode: 'onSubmit',
   });
-  const [isDemo, setIsDemo] = useState(settings.isDemo);
-  const [errors, setErrors] = useState<SettingsFormErrors>({});
+  const [primaryColor, defaultLocale] = useWatch({
+    control,
+    name: ['primaryColor', 'defaultLocale'],
+  });
   const [formError, setFormError] = useState<MessageKey | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
-  // The question that is on screen, and the ones already answered "yes" for this save.
+  // The question that is on screen, the ones already answered "yes" for this save, and what will be sent.
   const [asking, setAsking] = useState<{
     kind: Confirmation;
     done: readonly Confirmation[];
+    input: StoreSettingsInput;
   } | null>(null);
-  const [formElement, setFormElement] = useState<HTMLFormElement | null>(null);
 
   // The currencies and languages of the choice include the current one, even if the list of the form does not.
   const currencies = [...new Set([settings.defaultCurrency, ...CURRENCIES])];
   const locales = [...new Set([settings.defaultLocale, ...LOCALES])];
 
-  const colorIsHex = isHexColor(values.primaryColor);
-  const contrast = colorIsHex ? primaryColorContrast(values.primaryColor) : null;
+  const colorIsHex = isHexColor(primaryColor);
+  const contrast = colorIsHex ? primaryColorContrast(primaryColor) : null;
   const colorHint = [
     t('settings.form.primaryColorHint'),
     contrast === null
       ? null
       : t(
-          hasEnoughPrimaryColorContrast(values.primaryColor)
+          hasEnoughPrimaryColorContrast(primaryColor)
             ? 'settings.color.contrastOk'
             : 'settings.color.contrastLow',
           {
-            ratio: formatRatio(contrast, values.defaultLocale),
+            ratio: formatRatio(contrast, defaultLocale),
             min: MIN_PRIMARY_COLOR_CONTRAST,
           },
         ),
@@ -105,22 +122,25 @@ function SettingsForm({ settings, onReload }: FormProps) {
     .filter(Boolean)
     .join(' ');
 
-  function required(): Confirmation[] {
+  function required(input: StoreSettingsInput): Confirmation[] {
     const list: Confirmation[] = [];
-    if (values.defaultCurrency !== settings.defaultCurrency) {
+    if (input.defaultCurrency !== settings.defaultCurrency) {
       list.push('currency');
     }
-    if (settings.isDemo && !isDemo) {
+    if (settings.isDemo && !input.isDemo) {
       list.push('demo');
     }
     return list;
   }
 
-  function handleError(error: Error, form: HTMLFormElement) {
+  function handleError(error: Error) {
     if (error instanceof ApiError && error.status === 409) {
       if (error.code === 'store_settings.currency_locked') {
-        setErrors({ defaultCurrency: 'settings.error.currencyLocked' });
-        focusField(form, 'defaultCurrency');
+        setError(
+          'defaultCurrency',
+          { type: 'server', message: 'settings.error.currencyLocked' },
+          { shouldFocus: true },
+        );
       } else {
         setConflict(true);
       }
@@ -130,26 +150,22 @@ function SettingsForm({ settings, onReload }: FormProps) {
       if (first === undefined) {
         setFormError('settings.error.rejected');
       } else {
-        setErrors(
-          Object.fromEntries(rejected.map((field) => [field, SERVER_REJECTED_KEYS[field]])),
+        // Each rejected field gets its text; the focus goes to the first of them on the screen.
+        for (const field of rejected) {
+          setError(field, { type: 'server', message: SERVER_REJECTED_KEYS[field] });
+        }
+        setError(
+          first,
+          { type: 'server', message: SERVER_REJECTED_KEYS[first] },
+          { shouldFocus: true },
         );
-        focusField(form, first);
       }
     } else {
       setFormError('settings.error.saveFailed');
     }
   }
 
-  function send(form: HTMLFormElement) {
-    const input: StoreSettingsInput = {
-      storeName: values.storeName.trim(),
-      defaultCurrency: values.defaultCurrency,
-      defaultLocale: values.defaultLocale,
-      contactEmail: values.contactEmail,
-      contactPhone: values.contactPhone.trim(),
-      primaryColor: values.primaryColor.toLowerCase(),
-      isDemo,
-    };
+  function send(input: StoreSettingsInput) {
     save.mutate(
       { input, version: settings.version },
       {
@@ -159,50 +175,47 @@ function SettingsForm({ settings, onReload }: FormProps) {
           setValue('contactPhone', result.contactPhone);
           setValue('primaryColor', result.primaryColor);
         },
-        onError: (error: Error) => {
-          handleError(error, form);
-        },
+        onError: handleError,
       },
     );
   }
 
   /** Asks the next question that has not been answered yet, or sends the form when there is none. */
-  function continueSave(form: HTMLFormElement, done: readonly Confirmation[]) {
-    const next = required().find((kind) => !done.includes(kind));
+  function continueSave(input: StoreSettingsInput, done: readonly Confirmation[]) {
+    const next = required(input).find((kind) => !done.includes(kind));
     if (next === undefined) {
       setAsking(null);
-      send(form);
+      send(input);
     } else {
-      setAsking({ kind: next, done });
+      setAsking({ kind: next, done, input });
     }
   }
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    setFormElement(form);
-    setFormError(null);
-    setConflict(false);
-    setSaved(false);
-
-    const found = validateSettings(values);
-    setErrors(found);
-    const firstInvalid = SETTINGS_FIELD_ORDER.find((field) => found[field] !== undefined);
-    if (firstInvalid) {
-      focusField(form, firstInvalid);
-      return;
-    }
-    continueSave(form, []);
-  }
+  const submit = handleSubmit((input) => {
+    continueSave(input, []);
+  });
 
   function answerYes() {
-    if (asking && formElement) {
-      continueSave(formElement, [...asking.done, asking.kind]);
+    if (asking) {
+      continueSave(asking.input, [...asking.done, asking.kind]);
     }
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate aria-labelledby="settings-title">
+    <form
+      onSubmit={(event) => {
+        setFormError(null);
+        setConflict(false);
+        setSaved(false);
+        void submit(event);
+      }}
+      // Any change in a field takes back "saved".
+      onChange={() => {
+        setSaved(false);
+      }}
+      noValidate
+      aria-labelledby="settings-title"
+    >
       <h2 id="settings-title">{t('settings.title')}</h2>
 
       {conflict ? (
@@ -228,14 +241,10 @@ function SettingsForm({ settings, onReload }: FormProps) {
         {(control) => (
           <input
             {...control}
+            {...register('storeName')}
             type="text"
             autoComplete="off"
-            value={values.storeName}
             maxLength={NAME_MAX_LENGTH + 100}
-            onChange={(event) => {
-              setSaved(false);
-              setValue('storeName', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -248,14 +257,7 @@ function SettingsForm({ settings, onReload }: FormProps) {
         error={message(errors.defaultCurrency)}
       >
         {(control) => (
-          <select
-            {...control}
-            value={values.defaultCurrency}
-            onChange={(event) => {
-              setSaved(false);
-              setValue('defaultCurrency', event.target.value);
-            }}
-          >
+          <select {...control} {...register('defaultCurrency')}>
             {currencies.map((code) => (
               <option key={code} value={code}>
                 {currencyLabel(code)}
@@ -272,14 +274,7 @@ function SettingsForm({ settings, onReload }: FormProps) {
         error={message(errors.defaultLocale)}
       >
         {(control) => (
-          <select
-            {...control}
-            value={values.defaultLocale}
-            onChange={(event) => {
-              setSaved(false);
-              setValue('defaultLocale', event.target.value);
-            }}
-          >
+          <select {...control} {...register('defaultLocale')}>
             {locales.map((code) => (
               <option key={code} value={code}>
                 {localeLabel(code)}
@@ -296,16 +291,7 @@ function SettingsForm({ settings, onReload }: FormProps) {
         error={message(errors.contactEmail)}
       >
         {(control) => (
-          <input
-            {...control}
-            type="email"
-            autoComplete="off"
-            value={values.contactEmail}
-            onChange={(event) => {
-              setSaved(false);
-              setValue('contactEmail', event.target.value);
-            }}
-          />
+          <input {...control} {...register('contactEmail')} type="email" autoComplete="off" />
         )}
       </FormField>
 
@@ -317,16 +303,7 @@ function SettingsForm({ settings, onReload }: FormProps) {
         error={message(errors.contactPhone)}
       >
         {(control) => (
-          <input
-            {...control}
-            type="tel"
-            autoComplete="off"
-            value={values.contactPhone}
-            onChange={(event) => {
-              setSaved(false);
-              setValue('contactPhone', event.target.value);
-            }}
-          />
+          <input {...control} {...register('contactPhone')} type="tel" autoComplete="off" />
         )}
       </FormField>
 
@@ -343,22 +320,17 @@ function SettingsForm({ settings, onReload }: FormProps) {
               <input
                 type="color"
                 aria-label={t('settings.form.colorPicker')}
-                value={colorIsHex ? values.primaryColor.toLowerCase() : '#000000'}
+                value={colorIsHex ? primaryColor.toLowerCase() : '#000000'}
                 onChange={(event) => {
-                  setSaved(false);
                   setValue('primaryColor', event.target.value);
                 }}
               />
               <input
                 {...control}
+                {...register('primaryColor')}
                 type="text"
                 autoComplete="off"
                 spellCheck={false}
-                value={values.primaryColor}
-                onChange={(event) => {
-                  setSaved(false);
-                  setValue('primaryColor', event.target.value);
-                }}
               />
             </div>
             {colorIsHex ? (
@@ -367,9 +339,9 @@ function SettingsForm({ settings, onReload }: FormProps) {
                 <span
                   className="color-preview"
                   style={{
-                    backgroundColor: values.primaryColor,
-                    borderColor: values.primaryColor,
-                    color: readableTextColor(values.primaryColor),
+                    backgroundColor: primaryColor,
+                    borderColor: primaryColor,
+                    color: readableTextColor(primaryColor),
                   }}
                 >
                   {t('settings.color.previewButton')}
@@ -381,16 +353,7 @@ function SettingsForm({ settings, onReload }: FormProps) {
       </FormField>
 
       <div className="field-check">
-        <input
-          id="settings-demo"
-          name="isDemo"
-          type="checkbox"
-          checked={isDemo}
-          onChange={(event) => {
-            setSaved(false);
-            setIsDemo(event.target.checked);
-          }}
-        />
+        <input id="settings-demo" {...register('isDemo')} type="checkbox" />
         <label htmlFor="settings-demo">{t('settings.form.demo')}</label>
       </div>
 

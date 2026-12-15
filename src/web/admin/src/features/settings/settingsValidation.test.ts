@@ -1,7 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { validateSettings, type SettingsFormValues } from './settingsValidation';
+import { formMessages, type MessageKey } from '../../i18n';
+import {
+  settingsSchema,
+  type SettingsFieldName,
+  type SettingsFormValues,
+} from './settingsValidation';
 
-const VALID: SettingsFormValues = {
+type TextValues = Omit<SettingsFormValues, 'isDemo'>;
+
+/** The errors of the schema as the form shows them: the text key of the first failed check of each field. */
+function validateSettings(values: TextValues): Partial<Record<SettingsFieldName, MessageKey>> {
+  const errors: Partial<Record<SettingsFieldName, MessageKey>> = {};
+  for (const issue of settingsSchema.safeParse({ ...values, isDemo: false }).error?.issues ?? []) {
+    const field = issue.path[0] as SettingsFieldName;
+    errors[field] ??= formMessages.read(issue);
+  }
+  return errors;
+}
+
+const VALID: TextValues = {
   storeName: 'Принтко 3Д',
   defaultCurrency: 'EUR',
   defaultLocale: 'bg',
@@ -10,11 +27,11 @@ const VALID: SettingsFormValues = {
   primaryColor: '#2f5d8a',
 };
 
-function check(change: Partial<SettingsFormValues>) {
+function check(change: Partial<TextValues>) {
   return validateSettings({ ...VALID, ...change });
 }
 
-describe('validateSettings', () => {
+describe('settingsSchema', () => {
   it('accepts a valid form', () => {
     expect(check({})).toEqual({});
   });
@@ -111,6 +128,28 @@ describe('validateSettings', () => {
       expect(check({ primaryColor: '#ffffff' }).primaryColor).toBe(
         'settings.error.colorLowContrast',
       );
+    });
+  });
+});
+
+describe('settingsSchema: what is sent', () => {
+  it('sends the name and the phone without the outer spaces, the colour in small letters and the demo flag', () => {
+    expect(
+      settingsSchema.parse({
+        ...VALID,
+        storeName: ' Принтко 3Д ',
+        contactPhone: ' 0888 123 456 ',
+        primaryColor: '#2F5D8A',
+        isDemo: true,
+      }),
+    ).toEqual({
+      storeName: 'Принтко 3Д',
+      defaultCurrency: 'EUR',
+      defaultLocale: 'bg',
+      contactEmail: 'shop@example.com',
+      contactPhone: '0888 123 456',
+      primaryColor: '#2f5d8a',
+      isDemo: true,
     });
   });
 });

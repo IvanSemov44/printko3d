@@ -145,7 +145,9 @@ describe('settings screen', () => {
     submit();
 
     const field = screen.getByLabelText(label);
-    expect(field).toHaveAttribute('aria-invalid', 'true');
+    await waitFor(() => {
+      expect(field).toHaveAttribute('aria-invalid', 'true');
+    });
     expect(field).toHaveAccessibleDescription(expect.stringContaining(text));
     expect(field).toHaveFocus();
     expect(writes()).toHaveLength(0);
@@ -162,9 +164,11 @@ describe('settings screen', () => {
       expect.stringContaining('недостатъчен'),
     );
     submit();
-    expect(screen.getByLabelText('Основен цвят')).toHaveAccessibleDescription(
-      expect.stringContaining('контрастът му с бялото трябва да е най-малко 3:1'),
-    );
+    await waitFor(() => {
+      expect(screen.getByLabelText('Основен цвят')).toHaveAccessibleDescription(
+        expect.stringContaining('контрастът му с бялото трябва да е най-малко 3:1'),
+      );
+    });
     expect(writes()).toHaveLength(0);
   });
 
@@ -194,7 +198,7 @@ describe('settings screen', () => {
     submit();
     // Switching the demo bar off needs a confirmation.
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Изключи лентата' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Изключи лентата' }),
     );
 
     await waitFor(() => {
@@ -248,7 +252,7 @@ describe('settings screen', () => {
     type('Валута', 'BGN');
     submit();
     fireEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', { name: 'Смени валутата' }),
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Смени валутата' }),
     );
 
     await waitFor(() => {
@@ -269,7 +273,7 @@ describe('settings screen', () => {
       type('Валута', 'BGN');
       submit();
 
-      const dialog = screen.getByRole('dialog', { name: 'Смяна на валутата' });
+      const dialog = await screen.findByRole('dialog', { name: 'Смяна на валутата' });
       expect(dialog).toHaveTextContent('няма да бъдат преизчислени');
       fireEvent.click(within(dialog).getByRole('button', { name: 'Отказ' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -298,7 +302,7 @@ describe('settings screen', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
       submit();
 
-      const dialog = screen.getByRole('dialog', { name: 'Изключване на демо версията' });
+      const dialog = await screen.findByRole('dialog', { name: 'Изключване на демо версията' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Отказ' }));
       expect(writes()).toHaveLength(0);
     });
@@ -327,9 +331,12 @@ describe('settings screen', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
       submit();
       fireEvent.click(
-        within(screen.getByRole('dialog', { name: 'Смяна на валутата' })).getByRole('button', {
-          name: 'Смени валутата',
-        }),
+        within(await screen.findByRole('dialog', { name: 'Смяна на валутата' })).getByRole(
+          'button',
+          {
+            name: 'Смени валутата',
+          },
+        ),
       );
       expect(writes()).toHaveLength(0);
       fireEvent.click(
@@ -382,7 +389,7 @@ describe('settings screen', () => {
       type('Валута', 'BGN');
       submit();
       fireEvent.click(
-        within(screen.getByRole('dialog')).getByRole('button', { name: 'Смени валутата' }),
+        within(await screen.findByRole('dialog')).getByRole('button', { name: 'Смени валутата' }),
       );
 
       await waitFor(() => {

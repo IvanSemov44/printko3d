@@ -1,5 +1,8 @@
 import { hasEnoughPrimaryColorContrast, isHexColor } from '@storefront/shared';
-import type { MessageKey } from '../../i18n';
+import { z } from 'zod';
+import { formMessages, type MessageKey } from '../../i18n';
+
+const { key } = formMessages;
 
 export const NAME_MAX_LENGTH = 200;
 export const EMAIL_MAX_LENGTH = 320;
@@ -15,17 +18,7 @@ export const LOCALES = ['bg'] as const;
 const EMAIL_FORMAT = /^[^@\s]+@[^@\s.]+(\.[^@\s.]+)+$/;
 const PHONE_FORMAT = /^[0-9 +\-()]+$/;
 
-export interface SettingsFormValues {
-  storeName: string;
-  defaultCurrency: string;
-  defaultLocale: string;
-  contactEmail: string;
-  contactPhone: string;
-  primaryColor: string;
-}
-
-export type SettingsFieldName = keyof SettingsFormValues;
-export type SettingsFormErrors = Partial<Record<SettingsFieldName, MessageKey>>;
+export type SettingsFieldName = Exclude<keyof SettingsFormValues, 'isDemo'>;
 
 /** The order of the fields on the screen: the first invalid one gets the focus. */
 export const SETTINGS_FIELD_ORDER: readonly SettingsFieldName[] = [
@@ -52,47 +45,49 @@ export function isSettingsField(name: string): name is SettingsFieldName {
 }
 
 /**
- * Checks the form before it is sent. The API checks the same rules again and is the real judge;
- * this shows the problem next to the field without a round trip.
+ * The settings form (decision 0040). The API checks the same rules again and is the real judge; this shows the problem next to
+ * the field without a round trip. The name and the phone are sent without the outer spaces, the colour in small letters.
  */
-export function validateSettings(values: SettingsFormValues): SettingsFormErrors {
-  const errors: SettingsFormErrors = {};
+export const settingsSchema = z.object({
+  storeName: z
+    .string()
+    .trim()
+    .min(1, key('settings.error.nameRequired'))
+    .max(NAME_MAX_LENGTH, key('settings.error.nameTooLong')),
+  defaultCurrency: z
+    .string()
+    .refine(
+      (code) => (CURRENCIES as readonly string[]).includes(code),
+      key('settings.error.currencyInvalid'),
+    ),
+  defaultLocale: z
+    .string()
+    .refine(
+      (code) => (LOCALES as readonly string[]).includes(code),
+      key('settings.error.localeInvalid'),
+    ),
+  contactEmail: z
+    .string()
+    .min(1, key('settings.error.emailRequired'))
+    .max(EMAIL_MAX_LENGTH, key('settings.error.emailTooLong'))
+    .regex(EMAIL_FORMAT, key('settings.error.emailInvalid')),
+  contactPhone: z
+    .string()
+    .trim()
+    .max(PHONE_MAX_LENGTH, key('settings.error.phoneTooLong'))
+    .refine(
+      (phone) => phone === '' || PHONE_FORMAT.test(phone),
+      key('settings.error.phoneInvalid'),
+    ),
+  primaryColor: z
+    .string()
+    .refine(isHexColor, key('settings.error.colorInvalid'))
+    .refine(
+      (color) => !isHexColor(color) || hasEnoughPrimaryColorContrast(color),
+      key('settings.error.colorLowContrast'),
+    )
+    .transform((color) => color.toLowerCase()),
+  isDemo: z.boolean(),
+});
 
-  const name = values.storeName.trim();
-  if (name === '') {
-    errors.storeName = 'settings.error.nameRequired';
-  } else if (name.length > NAME_MAX_LENGTH) {
-    errors.storeName = 'settings.error.nameTooLong';
-  }
-
-  if (!(CURRENCIES as readonly string[]).includes(values.defaultCurrency)) {
-    errors.defaultCurrency = 'settings.error.currencyInvalid';
-  }
-
-  if (!(LOCALES as readonly string[]).includes(values.defaultLocale)) {
-    errors.defaultLocale = 'settings.error.localeInvalid';
-  }
-
-  if (values.contactEmail === '') {
-    errors.contactEmail = 'settings.error.emailRequired';
-  } else if (values.contactEmail.length > EMAIL_MAX_LENGTH) {
-    errors.contactEmail = 'settings.error.emailTooLong';
-  } else if (!EMAIL_FORMAT.test(values.contactEmail)) {
-    errors.contactEmail = 'settings.error.emailInvalid';
-  }
-
-  const phone = values.contactPhone.trim();
-  if (phone.length > PHONE_MAX_LENGTH) {
-    errors.contactPhone = 'settings.error.phoneTooLong';
-  } else if (phone !== '' && !PHONE_FORMAT.test(phone)) {
-    errors.contactPhone = 'settings.error.phoneInvalid';
-  }
-
-  if (!isHexColor(values.primaryColor)) {
-    errors.primaryColor = 'settings.error.colorInvalid';
-  } else if (!hasEnoughPrimaryColorContrast(values.primaryColor)) {
-    errors.primaryColor = 'settings.error.colorLowContrast';
-  }
-
-  return errors;
-}
+export type SettingsFormValues = z.input<typeof settingsSchema>;
