@@ -1,6 +1,6 @@
 import { ApiError } from '@storefront/shared';
 import { describe, expect, it } from 'vitest';
-import { looksLikeEmail, myOrderFailure, parseOrderNumber } from './myOrderFailure';
+import { myOrderFailure, parseOrderNumber } from './myOrderFailure';
 import { ORDER_STEPS, statusText, stepIndex } from './orderStatus';
 
 describe('parseOrderNumber', () => {
@@ -18,19 +18,6 @@ describe('parseOrderNumber', () => {
     'refuses %s',
     (typed) => {
       expect(parseOrderNumber(typed)).toBeNull();
-    },
-  );
-});
-
-describe('looksLikeEmail', () => {
-  it.each(['a@b.co', ' buyer@example.test '])('accepts %s', (typed) => {
-    expect(looksLikeEmail(typed)).toBe(true);
-  });
-
-  it.each(['', 'buyer', 'buyer@', '@example.test', 'buyer@example', 'bu yer@example.test'])(
-    'refuses %s',
-    (typed) => {
-      expect(looksLikeEmail(typed)).toBe(false);
     },
   );
 });

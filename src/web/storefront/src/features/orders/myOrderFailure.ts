@@ -20,8 +20,3 @@ export function parseOrderNumber(typed: string): number | null {
   const digits = typed.trim().replace(/^pr[\s-]*/i, '');
   return /^\d{8}$/.test(digits) ? Number(digits) : null;
 }
-
-/** An email is only checked for its shape here; the server decides whether it is the one of the order. */
-export function looksLikeEmail(typed: string): boolean {
-  return /^\S+@\S+\.\S+$/.test(typed.trim());
-}
