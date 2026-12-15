@@ -19,6 +19,16 @@ public sealed class MigrationAndAuditTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task MigratedTestDatabase_HasEveryMigration()
+    {
+        // The copy comes from the template of the fixture, so a template that missed a migration fails here.
+        var database = await postgres.CreateDatabaseAsync();
+        await using var context = database.CreateContext();
+
+        Assert.Equal(context.Database.GetMigrations(), await context.Database.GetAppliedMigrationsAsync());
+    }
+
+    [Fact]
     public async Task Save_SetsCreatedAndUpdatedAt_OnInsert()
     {
         var database = await postgres.CreateDatabaseAsync();
