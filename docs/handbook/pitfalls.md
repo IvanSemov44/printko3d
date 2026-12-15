@@ -124,7 +124,7 @@
 
 - **Как се познава:** Пет еднакви блока `<label>/<input>/<p class="field-error">` и шест `useState` за полета.
 - **Защо:** Всяко ново поле е copy-paste; връзките `aria-describedby` се пропускат.
-- **Как:** `FormField` и `useFormValues`.
+- **Как:** `FormField` и `useForm` със zod схема.
 - **Образец:** `CategoryFormPage.tsx`. [frontend.md](frontend.md), F16, F17.
 
 ### 18. Заявка в `useEffect`

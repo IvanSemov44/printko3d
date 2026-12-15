@@ -223,7 +223,7 @@ type Upload =
 | Файл                                   | Външната система                                   |
 | -------------------------------------- | -------------------------------------------------- |
 | `ConfirmDialog.tsx`                    | `dialog.showModal()` / `close()`                   |
-| `VariantForm.tsx`, `ImageEditForm.tsx` | Фокус на първото поле при показване (`focusField`) |
+| `VariantForm.tsx`, `ImageEditForm.tsx` | Фокус на първото поле при показване (`setFocus` на `useForm`) |
 | `ImagesSection.tsx`                    | Фокус на бутона след преместване на снимка         |
 | `CategoryProducts.tsx`                 | Фокус и скрол към заглавието при нова страница     |
 | `StoreSettingsProvider.tsx`            | CSS променливи на документа (`applyTheme`)         |
@@ -472,7 +472,7 @@ function messageForActionError(error: Error): MessageKey {
 | RC30 (превод на грешка)                | F18, F19, R2 в [refactoring.md](refactoring.md)                          | F18–F19 са за грешките по поле във формата, RC30 за превода на `ApiError` към текст |
 | Тестове на компоненти (заявки по роля) | [testing.md](testing.md), [test-writing-rules.md](test-writing-rules.md) | Не се повтарят тук                                                                  |
 
-Форми (`FormField`, `useFormValues`), пари (`formatMoney`), текстове (`t()`) и достъпност са във [frontend.md](frontend.md), F16–F24, и тук не се повтарят.
+Форми (`FormField`, `useForm` със zod схема), пари (`formatMoney`), текстове (`t()`) и достъпност са във [frontend.md](frontend.md), F16–F24, и тук не се повтарят.
 
 ## Ред в дълга от този файл
 
