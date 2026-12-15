@@ -1,7 +1,8 @@
 import { IMAGE_ALT_MAX_LENGTH, IMAGE_MAX_BYTES, IMAGE_TYPES } from '@storefront/shared';
-import type { MessageKey } from '../../i18n';
+import { z } from 'zod';
+import { formMessages, type MessageKey } from '../../i18n';
 
-export type ImageFormErrors = Partial<Record<'file' | 'altText', MessageKey>>;
+const { key } = formMessages;
 
 /**
  * Checks the file before it is sent, so the administrator does not wait for a large upload that will be refused.
@@ -24,26 +25,40 @@ export function validateImageFile(file: File | null | undefined): MessageKey | u
   return undefined;
 }
 
-export function validateAltText(altText: string): MessageKey | undefined {
-  const trimmed = altText.trim();
-  if (trimmed === '') {
-    return 'images.error.altRequired';
+/** The first file of the file field (a `FileList` in the page, read by its index as before), or undefined when none was chosen. */
+function chosenFile(value: unknown): File | undefined {
+  if (value instanceof File) {
+    return value;
   }
-  return trimmed.length > IMAGE_ALT_MAX_LENGTH ? 'images.error.altTooLong' : undefined;
+  const first: unknown =
+    typeof value === 'object' && value !== null && 0 in value ? value[0] : undefined;
+  return first instanceof File ? first : undefined;
 }
 
-export function validateImageUpload(
-  file: File | null | undefined,
-  altText: string,
-): ImageFormErrors {
-  const errors: ImageFormErrors = {};
-  const fileError = validateImageFile(file);
-  if (fileError) {
-    errors.file = fileError;
-  }
-  const altError = validateAltText(altText);
-  if (altError) {
-    errors.altText = altError;
-  }
-  return errors;
-}
+/** The alt text, sent without the outer spaces (decision 0040). */
+const altText = z
+  .string()
+  .trim()
+  .min(1, key('images.error.altRequired'))
+  .max(IMAGE_ALT_MAX_LENGTH, key('images.error.altTooLong'));
+
+/** The variant the image shows, or null for the whole product. */
+const variantId = z.string().transform((id) => (id === '' ? null : id));
+
+/** The upload of one image (decision 0040). The file is checked by `validateImageFile`. */
+export const imageUploadSchema = z.object({
+  file: z.unknown().transform((value, issues) => {
+    const file = chosenFile(value);
+    const error = validateImageFile(file);
+    if (file === undefined || error !== undefined) {
+      issues.addIssue({ code: 'custom', message: key(error ?? 'images.error.fileRequired') });
+      return z.NEVER;
+    }
+    return file;
+  }),
+  altText,
+  variantId,
+});
+
+/** The change of the alt text of an image and the variant it shows (decision 0040). */
+export const imageEditSchema = z.object({ altText, variantId });

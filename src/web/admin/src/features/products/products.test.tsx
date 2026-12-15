@@ -915,7 +915,9 @@ describe('Variants', () => {
     renderAt('/products/alpha');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
-    expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
+    });
     type('Артикулен номер (SKU)', 'DRG-1');
     type('Име на варианта', 'Син');
     type('Цена (EUR)', '12,50');
@@ -975,7 +977,9 @@ describe('Variants', () => {
     type('Стара цена (EUR)', 'abc');
     click('Запази варианта');
 
-    expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
+    });
     expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveAccessibleDescription(
       /Въведи артикулен номер/,
     );
@@ -999,7 +1003,9 @@ describe('Variants', () => {
     type('Наличност (брой)', '1');
     click('Запази варианта');
 
-    expect(screen.getByLabelText('Стара цена (EUR)')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Стара цена (EUR)')).toHaveFocus();
+    });
     expect(screen.getByLabelText('Стара цена (EUR)')).toHaveAccessibleDescription(
       /не може да е по-малка от цената/,
     );

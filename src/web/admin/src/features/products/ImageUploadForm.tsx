@@ -1,34 +1,32 @@
-import {
-  ApiError,
-  IMAGE_ALT_MAX_LENGTH,
-  focusField,
-  useFormValues,
-  type AdminProduct,
-} from '@storefront/shared';
-import { useRef, useState, type SubmitEvent } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ApiError, IMAGE_ALT_MAX_LENGTH, type AdminProduct } from '@storefront/shared';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { FormField } from '../../components/FormField';
-import { t, type MessageKey } from '../../i18n';
-import { validateImageUpload, type ImageFormErrors } from './imageValidation';
+import { formMessages, t, type MessageKey } from '../../i18n';
+import { imageUploadSchema } from './imageValidation';
 import { useUploadImage } from './useProducts';
 
-const FIELD_ORDER = ['file', 'altText'] as const;
+const { read } = formMessages;
 
-function message(key: MessageKey | undefined): string | undefined {
+/** The translated message of a field, or undefined when the field has no error. */
+function message(error: { readonly message?: string } | undefined): string | undefined {
+  const key = read(error);
   return key === undefined ? undefined : t(key);
 }
 
 /** What the server's refusal means for the form: a message for the file field, or one for the whole form. */
-function describeRefusal(error: Error): { errors: ImageFormErrors } | { formError: MessageKey } {
+function describeRefusal(error: Error): { fileError: MessageKey } | { formError: MessageKey } {
   if (error instanceof ApiError) {
     // 413 can also come from nginx in front of the API, without a code.
     if (error.status === 413 || error.code === 'image.too_large') {
-      return { errors: { file: 'images.error.fileTooLarge' } };
+      return { fileError: 'images.error.fileTooLarge' };
     }
     if (error.code === 'image.type_not_allowed') {
-      return { errors: { file: 'images.error.fileType' } };
+      return { fileError: 'images.error.fileType' };
     }
     if (error.code === 'image.empty') {
-      return { errors: { file: 'images.error.fileEmpty' } };
+      return { fileError: 'images.error.fileEmpty' };
     }
     if (error.code === 'image.limit_reached') {
       return { formError: 'images.error.limitReached' };
@@ -49,58 +47,48 @@ export interface ImageUploadFormProps {
 /** Uploads one image. Type and size are checked here first; the server still decides. */
 export function ImageUploadForm({ product, full }: ImageUploadFormProps) {
   const upload = useUploadImage(product.id);
-  const form = useRef<HTMLFormElement>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
-  const { values, setValue } = useFormValues({ altText: '', variantId: '' });
-  const [errors, setErrors] = useState<ImageFormErrors>({});
+  // The error of the field stays until the next try, as the administrator types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setError,
+    setFocus,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(imageUploadSchema),
+    defaultValues: { file: undefined, altText: '', variantId: '' },
+    reValidateMode: 'onSubmit',
+  });
   const [formError, setFormError] = useState<MessageKey | null>(null);
   const [done, setDone] = useState(false);
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const element = event.currentTarget;
-    setFormError(null);
-    setDone(false);
-
-    const file = fileInput.current?.files?.[0];
-    const found = validateImageUpload(file, values.altText);
-    if (found.file !== undefined || found.altText !== undefined || !file) {
-      setErrors(found);
-      const firstInvalid = FIELD_ORDER.find((name) => found[name] !== undefined);
-      if (firstInvalid) {
-        focusField(element, firstInvalid);
-      }
-      return;
-    }
-    setErrors({});
-
-    upload.mutate(
-      { file, altText: values.altText.trim(), variantId: values.variantId || null },
-      {
-        onSuccess: () => {
-          setDone(true);
-          setValue('altText', '');
-          setValue('variantId', '');
-          element.reset();
-          focusField(element, 'file');
-        },
-        onError: (error) => {
-          const refusal = describeRefusal(error);
-          if ('errors' in refusal) {
-            setErrors(refusal.errors);
-            focusField(element, 'file');
-          } else {
-            setFormError(refusal.formError);
-          }
-        },
+  const submit = handleSubmit((input) => {
+    upload.mutate(input, {
+      onSuccess: () => {
+        setDone(true);
+        // Empties the fields, the chosen file too, for the next image.
+        reset();
+        setFocus('file');
       },
-    );
-  }
+      onError: (error) => {
+        const refusal = describeRefusal(error);
+        if ('fileError' in refusal) {
+          setError('file', { type: 'server', message: refusal.fileError }, { shouldFocus: true });
+        } else {
+          setFormError(refusal.formError);
+        }
+      },
+    });
+  });
 
   return (
     <form
-      ref={form}
-      onSubmit={handleSubmit}
+      onSubmit={(event) => {
+        setFormError(null);
+        setDone(false);
+        void submit(event);
+      }}
       noValidate
       aria-labelledby="image-upload-title"
       className="image-upload"
@@ -129,7 +117,7 @@ export function ImageUploadForm({ product, full }: ImageUploadFormProps) {
         {(control) => (
           <input
             {...control}
-            ref={fileInput}
+            {...register('file')}
             type="file"
             accept="image/jpeg,image/png,image/webp"
             disabled={full}
@@ -147,14 +135,11 @@ export function ImageUploadForm({ product, full }: ImageUploadFormProps) {
         {(control) => (
           <input
             {...control}
+            {...register('altText')}
             type="text"
             autoComplete="off"
-            value={values.altText}
             maxLength={IMAGE_ALT_MAX_LENGTH + 100}
             disabled={full}
-            onChange={(event) => {
-              setValue('altText', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -162,14 +147,7 @@ export function ImageUploadForm({ product, full }: ImageUploadFormProps) {
       {product.variants.length > 0 ? (
         <FormField id="image-variant" name="variantId" label={t('images.upload.variant')}>
           {(control) => (
-            <select
-              {...control}
-              value={values.variantId}
-              disabled={full}
-              onChange={(event) => {
-                setValue('variantId', event.target.value);
-              }}
-            >
+            <select {...control} {...register('variantId')} disabled={full}>
               <option value="">{t('images.wholeProduct')}</option>
               {product.variants.map((variant) => (
                 <option key={variant.id} value={variant.id}>

@@ -1,11 +1,32 @@
 import { describe, expect, it } from 'vitest';
+import type { VariantInput } from '@storefront/shared';
+import { formMessages, type MessageKey } from '../../i18n';
 import {
   formatAttributes,
   parseAttributes,
-  validateVariant,
+  variantSchema,
   type VariantContext,
   type VariantFormValues,
 } from './variantValidation';
+
+type VariantErrors = Partial<Record<keyof VariantFormValues, MessageKey>>;
+
+/** The schema as the form uses it: what is sent, or the text key of the first failed check of each field. */
+function validateVariant(
+  values: VariantFormValues,
+  context: VariantContext,
+): { ok: true; input: VariantInput } | { ok: false; errors: VariantErrors } {
+  const result = variantSchema(context).safeParse(values);
+  if (result.success) {
+    return { ok: true, input: result.data };
+  }
+  const errors: VariantErrors = {};
+  for (const issue of result.error.issues) {
+    const field = issue.path[0] as keyof VariantFormValues;
+    errors[field] ??= formMessages.read(issue);
+  }
+  return { ok: false, errors };
+}
 
 const VALID: VariantFormValues = {
   sku: 'DRG-1',
@@ -65,7 +86,7 @@ describe('parseAttributes', () => {
   });
 });
 
-describe('validateVariant', () => {
+describe('variantSchema', () => {
   it('turns a valid form into the input of the API, with the price in the smallest unit', () => {
     expect(check({})).toEqual({
       ok: true,

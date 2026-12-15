@@ -452,7 +452,9 @@ describe('Images section: change the alt text and the variant', () => {
     const form = screen.getByRole('form', { name: 'Редакция на снимка „Отзад“' });
     const alt = within(form).getByLabelText('Описание на снимката (alt текст)');
     expect(alt).toHaveValue('Отзад');
-    expect(alt).toHaveFocus();
+    await waitFor(() => {
+      expect(alt).toHaveFocus();
+    });
     fireEvent.change(alt, { target: { value: '  Гръб на дракона  ' } });
     fireEvent.change(within(form).getByLabelText('Вариант'), { target: { value: 'v1' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Запази' }));
@@ -475,12 +477,16 @@ describe('Images section: change the alt text and the variant', () => {
 
     fireEvent.change(alt, { target: { value: '   ' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Запази' }));
-    expect(alt).toHaveAccessibleDescription(/Въведи описание на снимката/);
+    await waitFor(() => {
+      expect(alt).toHaveAccessibleDescription(/Въведи описание на снимката/);
+    });
     expect(alt).toHaveAttribute('aria-invalid', 'true');
 
     fireEvent.change(alt, { target: { value: 'а'.repeat(301) } });
     fireEvent.click(within(form).getByRole('button', { name: 'Запази' }));
-    expect(alt).toHaveAccessibleDescription(/най-много 300 знака/);
+    await waitFor(() => {
+      expect(alt).toHaveAccessibleDescription(/най-много 300 знака/);
+    });
     expect(api.writes()).toEqual([]);
   });
 
@@ -607,7 +613,9 @@ describe('Images section: upload', () => {
     fireEvent.click(button('Качи снимката'));
 
     const input = screen.getByLabelText('Файл със снимка');
-    expect(input).toHaveAccessibleDescription(/Не е позволен тип файл/);
+    await waitFor(() => {
+      expect(input).toHaveAccessibleDescription(/Не е позволен тип файл/);
+    });
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveFocus();
     expect(api.writes()).toEqual([]);
@@ -620,9 +628,11 @@ describe('Images section: upload', () => {
     choose(file(MAX + 1, 'image/jpeg'));
     typeAlt('Дракон');
     fireEvent.click(button('Качи снимката'));
-    expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(
-      /Файлът е твърде голям/,
-    );
+    await waitFor(() => {
+      expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(
+        /Файлът е твърде голям/,
+      );
+    });
     expect(api.writes()).toEqual([]);
 
     choose(file(MAX, 'image/jpeg'));
@@ -638,9 +648,11 @@ describe('Images section: upload', () => {
 
     fireEvent.click(button('Качи снимката'));
 
-    expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(
-      /Избери файл със снимка/,
-    );
+    await waitFor(() => {
+      expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(
+        /Избери файл със снимка/,
+      );
+    });
     expect(screen.getByLabelText('Описание на снимката (alt текст)')).toHaveAccessibleDescription(
       /Въведи описание на снимката/,
     );
@@ -656,7 +668,11 @@ describe('Images section: upload', () => {
     typeAlt('а'.repeat(301));
     fireEvent.click(button('Качи снимката'));
 
-    expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(/Файлът е празен/);
+    await waitFor(() => {
+      expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(
+        /Файлът е празен/,
+      );
+    });
     expect(screen.getByLabelText('Описание на снимката (alt текст)')).toHaveAccessibleDescription(
       /най-много 300 знака/,
     );
