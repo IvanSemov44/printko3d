@@ -1,16 +1,18 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { formatMoney } from '@storefront/shared';
-import { useRef, useState, type SyntheticEvent } from 'react';
+import { useState, type SyntheticEvent } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { CatalogError } from '../../components/CatalogError';
 import { LoadingStatus } from '../../components/LoadingStatus';
 import { useCartQuery } from '../../components/useCartQuery';
+import { formMessages } from '../../i18n';
 import { PageMeta } from '../seo/PageMeta';
 import { useStoreSettings, useT } from '../store-settings/useStoreSettings';
 import { checkoutFailure } from './checkoutErrors';
 import {
   CHECKOUT_FIELDS,
-  validateCheckout,
-  type CheckoutErrors,
+  checkoutSchema,
   type CheckoutField,
   type CheckoutValues,
 } from './checkoutValidation';
@@ -20,6 +22,8 @@ import { usePlaceOrder } from './usePlaceOrder';
 import { ShippingSection } from './ShippingSection';
 import { useShippingQuery } from './useShippingQuery';
 
+const { read } = formMessages;
+
 const EMPTY_VALUES: CheckoutValues = {
   name: '',
   email: '',
@@ -27,29 +31,8 @@ const EMPTY_VALUES: CheckoutValues = {
   street: '',
   city: '',
   postalCode: '',
+  termsAccepted: false,
 };
-
-function focusFirst(form: HTMLFormElement, errors: CheckoutErrors) {
-  const first = CHECKOUT_FIELDS.find((field) => errors[field] !== undefined);
-  const element = first === undefined ? null : form.elements.namedItem(first);
-  if (element instanceof HTMLElement) {
-    element.focus();
-  }
-}
-
-function withoutError(errors: CheckoutErrors, field: CheckoutField): CheckoutErrors {
-  return Object.fromEntries(Object.entries(errors).filter(([name]) => name !== field));
-}
-
-/** What the server refused, as the message under each field it named. */
-function marksOf(fields: CheckoutField[]): CheckoutErrors {
-  return Object.fromEntries(
-    fields.map((field) => [
-      field,
-      field === 'termsAccepted' ? 'checkout.error.terms' : 'checkout.error.invalidField',
-    ]),
-  );
-}
 
 /** `/checkout`. Contact and address, a look at the order, the terms, and one button that places it. Kept out of search results. */
 export function CheckoutPage() {
@@ -58,10 +41,29 @@ export function CheckoutPage() {
   const { data: cart, isError, refetch } = useCartQuery();
   const placeOrder = usePlaceOrder();
   const [chosenCode, setChosenCode] = useState<string | null>(null);
-  const form = useRef<HTMLFormElement>(null);
-  const [values, setValues] = useState<CheckoutValues>(EMPTY_VALUES);
-  const [termsAccepted, setTermsAccepted] = useState(false);
-  const [errors, setErrors] = useState<CheckoutErrors>({});
+  // An error goes away as soon as the buyer changes its field (`clearErrors`), and the form judges again only on the
+  // next try (decision 0040). The page sets the focus itself, in the order of the form: the terms are registered before
+  // the fields of `CheckoutFields`, so the library would focus them first.
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setFocus,
+    clearErrors,
+    formState: { errors, isSubmitting },
+  } = useForm({
+    resolver: zodResolver(checkoutSchema),
+    defaultValues: EMPTY_VALUES,
+    reValidateMode: 'onSubmit',
+    shouldFocusError: false,
+  });
+
+  function focusFirst(invalid: (field: CheckoutField) => boolean) {
+    const first = CHECKOUT_FIELDS.find(invalid);
+    if (first !== undefined) {
+      setFocus(first);
+    }
+  }
 
   const failure = placeOrder.error ? checkoutFailure(placeOrder.error) : null;
   // A line that cannot be bought stops the order here; the server would refuse it too.
@@ -71,47 +73,52 @@ export function CheckoutPage() {
   const methods = shipping.data?.methods ?? [];
   const chosen = methods.find((method) => method.code === chosenCode) ?? methods[0];
 
-  function clearError(field: CheckoutField) {
-    setErrors((current) => withoutError(current, field));
-  }
+  const send = handleSubmit(
+    (input) => {
+      if (cart === undefined || chosen === undefined) {
+        return;
+      }
+      placeOrder.mutate(
+        { ...input, shippingMethod: chosen.code, expectedTotal: cart.total + chosen.amount },
+        {
+          onError: (error) => {
+            const refused = checkoutFailure(error);
+            if (refused.kind === 'fields') {
+              // What the server refused, as the message under each field it named.
+              for (const field of refused.fields) {
+                setError(field, {
+                  message:
+                    field === 'termsAccepted'
+                      ? 'checkout.error.terms'
+                      : 'checkout.error.invalidField',
+                });
+              }
+              focusFirst((field) => refused.fields.includes(field));
+            }
+          },
+        },
+      );
+    },
+    (invalid) => {
+      focusFirst((field) => invalid[field] !== undefined);
+    },
+  );
 
   function submit(event: SyntheticEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (cart === undefined || chosen === undefined || placeOrder.isPending || hasBlockedLine) {
+    if (
+      cart === undefined ||
+      chosen === undefined ||
+      placeOrder.isPending ||
+      isSubmitting ||
+      hasBlockedLine
+    ) {
+      event.preventDefault();
       return;
     }
-    const found = validateCheckout(values, termsAccepted);
-    setErrors(found);
-    if (Object.keys(found).length > 0) {
-      focusFirst(event.currentTarget, found);
-      return;
-    }
-    placeOrder.mutate(
-      {
-        name: values.name.trim(),
-        email: values.email.trim(),
-        phone: values.phone.trim(),
-        street: values.street.trim(),
-        city: values.city.trim(),
-        postalCode: values.postalCode.trim(),
-        termsAccepted,
-        shippingMethod: chosen.code,
-        expectedTotal: cart.total + chosen.amount,
-      },
-      {
-        onError: (error) => {
-          const refused = checkoutFailure(error);
-          if (refused.kind === 'fields') {
-            const marked = marksOf(refused.fields);
-            setErrors(marked);
-            if (form.current) {
-              focusFirst(form.current, marked);
-            }
-          }
-        },
-      },
-    );
+    void send(event);
   }
+
+  const termsError = read(errors.termsAccepted);
 
   let content;
   if (!cart) {
@@ -131,15 +138,8 @@ export function CheckoutPage() {
     );
   } else {
     content = (
-      <form ref={form} className="checkout-page" noValidate onSubmit={submit}>
-        <CheckoutFields
-          values={values}
-          errors={errors}
-          onChange={(field, value) => {
-            setValues((current) => ({ ...current, [field]: value }));
-            clearError(field);
-          }}
-        />
+      <form className="checkout-page" noValidate onSubmit={submit}>
+        <CheckoutFields register={register} clearErrors={clearErrors} errors={errors} />
         <section className="checkout-review" aria-labelledby="checkout-review-title">
           <h2 id="checkout-review-title">{t('checkout.review')}</h2>
           {cart.lines.some((line) => line.fulfilmentType === 'MadeToOrder') && (
@@ -177,20 +177,19 @@ export function CheckoutPage() {
           <div className="field field-check">
             <input
               id="checkout-terms"
-              name="termsAccepted"
               type="checkbox"
-              checked={termsAccepted}
-              aria-invalid={errors.termsAccepted ? true : undefined}
-              aria-describedby={errors.termsAccepted ? 'checkout-terms-error' : undefined}
-              onChange={(event) => {
-                setTermsAccepted(event.target.checked);
-                clearError('termsAccepted');
-              }}
+              aria-invalid={termsError === undefined ? undefined : true}
+              aria-describedby={termsError === undefined ? undefined : 'checkout-terms-error'}
+              {...register('termsAccepted', {
+                onChange: () => {
+                  clearErrors('termsAccepted');
+                },
+              })}
             />
             <label htmlFor="checkout-terms">{t('checkout.terms')}</label>
-            {errors.termsAccepted && (
+            {termsError !== undefined && (
               <p id="checkout-terms-error" className="field-error">
-                {t(errors.termsAccepted)}
+                {t(termsError)}
               </p>
             )}
           </div>
