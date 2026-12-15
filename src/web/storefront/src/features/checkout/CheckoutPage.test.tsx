@@ -3,118 +3,22 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findAccessibilityViolations } from '../../testing/axe';
 import { fakeServer } from '../../testing/fakeCartServer';
-import {
-  cartLineFixture,
-  categoriesFixture,
-  findContent,
-  renderApp,
-  settingsFixture,
-  shippingFixture,
-  stubNetwork,
-} from '../../testing/renderApp';
+import { cartLineFixture, findContent, renderApp, shippingFixture } from '../../testing/renderApp';
 import { orderFixture } from '../../testing/orderFixture';
 import { plain } from '../../testing/text';
-
-const LINES = [
-  cartLineFixture({ variantId: 'v1', quantity: 2, linePrice: 2500 }),
-  cartLineFixture({
-    variantId: 'v2',
-    productName: 'Puzzle',
-    productSlug: 'puzzle',
-    variantName: 'Large',
-    sku: 'PZL-L',
-    unitPrice: 2000,
-    linePrice: 2000,
-    fulfilmentType: 'MadeToOrder',
-    leadTimeDays: 7,
-    availableQuantity: null,
-  }),
-];
-
-type OrdersHandler = (url: string, init?: RequestInit) => Response | Promise<Response>;
-
-function stub(
-  server: ReturnType<typeof fakeServer>,
-  orders?: OrdersHandler,
-  shipping: OrdersHandler = () => Response.json(shippingFixture()),
-) {
-  return stubNetwork({
-    settings: () => Response.json(settingsFixture()),
-    categories: () => Response.json(categoriesFixture()),
-    cart: server.cart,
-    shipping,
-    ...(orders ? { orders } : {}),
-  });
-}
-
-function problem(status: number, code: string, errors?: Record<string, string[]>) {
-  return Response.json({ status, code, ...(errors ? { errors } : {}) }, { status });
-}
-
-/** Fills the form the way a buyer does, field by field. Leave a value out to leave the field empty. */
-async function fill(
-  user: ReturnType<typeof userEvent.setup>,
-  values: Partial<
-    Record<'name' | 'email' | 'phone' | 'street' | 'city' | 'postalCode', string>
-  > = {},
-) {
-  const all = {
-    name: 'Test Buyer',
-    email: 'buyer@example.test',
-    phone: '+359 88 000 0000',
-    street: '1 Test Street',
-    city: 'Sofia',
-    postalCode: '1000',
-    ...values,
-  };
-  const labels = {
-    name: 'Име и фамилия',
-    email: 'Имейл',
-    phone: 'Телефон',
-    street: 'Улица и номер',
-    city: 'Град',
-    postalCode: 'Пощенски код',
-  } as const;
-  for (const [field, label] of Object.entries(labels) as [keyof typeof labels, string][]) {
-    if (all[field] !== '') {
-      await user.type(screen.getByLabelText(label), all[field]);
-    }
-  }
-}
-
-async function openCheckout(
-  server = fakeServer({ initial: LINES }),
-  orders?: OrdersHandler,
-  shipping?: OrdersHandler,
-) {
-  stub(server, orders, shipping);
-  renderApp('/checkout');
-  await screen.findByRole('heading', { level: 1, name: 'Поръчка' });
-  await screen.findByRole('button', { name: 'Потвърди поръчката' });
-  if (shipping === undefined) {
-    // The price of the delivery is read after the cart; the buyer can order only once it is there.
-    await screen.findByRole('radio', { name: /До адрес/ });
-  }
-}
-
-const acceptTerms = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole('checkbox', { name: 'Съгласен съм с Общите условия' }));
-
-const submit = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole('button', { name: 'Потвърди поръчката' }));
-
-function location(): string {
-  return screen.getByTestId('location').textContent;
-}
-
-/** The JSON the page sent, read back. */
-function bodyOf(init: RequestInit | undefined): unknown {
-  return typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
-}
-
-function ordersSent(orders: ReturnType<typeof vi.fn>) {
-  return orders.mock.calls.length;
-}
+import {
+  LINES,
+  type OrdersHandler,
+  stub,
+  problem,
+  fill,
+  openCheckout,
+  acceptTerms,
+  submit,
+  location,
+  bodyOf,
+  ordersSent,
+} from '../../testing/checkoutPage';
 
 describe('checkout page', () => {
   afterEach(() => {
@@ -137,7 +41,6 @@ describe('checkout page', () => {
     );
     expect(within(page).queryByRole('button', { name: /Махни|Изчисти/ })).not.toBeInTheDocument();
   });
-
   it('shows the delivery with its price, chosen, and adds it to the total as its own row', async () => {
     await openCheckout();
 
@@ -149,7 +52,6 @@ describe('checkout page', () => {
     expect(row('Доставка')).toHaveTextContent('6,00');
     expect(row('Общо')).toHaveTextContent('51,00');
   });
-
   it('asks for the price of the delivery once, for the cart of the buyer', async () => {
     const shipping = vi.fn<OrdersHandler>(() => Response.json(shippingFixture()));
     await openCheckout(fakeServer({ initial: LINES }), undefined, shipping);
@@ -158,7 +60,6 @@ describe('checkout page', () => {
     expect(shipping).toHaveBeenCalledTimes(1);
     expect(shipping.mock.calls[0]?.[0]).toBe('/api/v1/shipping/quotes');
   });
-
   it('does not let the buyer order before the price of the delivery is there', async () => {
     const orders = vi.fn<OrdersHandler>();
     const user = userEvent.setup();
@@ -179,7 +80,6 @@ describe('checkout page', () => {
     );
     expect(ordersSent(orders)).toBe(0);
   });
-
   it('says that the cart is too heavy to deliver, with a way to the cart, and sends nothing', async () => {
     const orders = vi.fn<OrdersHandler>();
     const user = userEvent.setup();
@@ -199,7 +99,6 @@ describe('checkout page', () => {
     );
     expect(ordersSent(orders)).toBe(0);
   });
-
   it('offers a retry when the price of the delivery cannot be read, and does not show what the server said', async () => {
     let calls = 0;
     const shipping = vi.fn<OrdersHandler>(() => {
@@ -218,7 +117,6 @@ describe('checkout page', () => {
 
     expect(await screen.findByRole('radio', { name: /До адрес/ })).toBeChecked();
   });
-
   it('says so, and does not let the buyer order, when no delivery is offered', async () => {
     const orders = vi.fn<OrdersHandler>();
     const user = userEvent.setup();
@@ -233,7 +131,6 @@ describe('checkout page', () => {
     expect(await screen.findByText(/Доставка в момента не се предлага/)).toBeInTheDocument();
     expect(ordersSent(orders)).toBe(0);
   });
-
   it('is kept out of search results and has its own title', async () => {
     await openCheckout();
 
@@ -242,7 +139,6 @@ describe('checkout page', () => {
     );
     expect(document.title).toBe('Поръчка – Test Shop');
   });
-
   it('sends a buyer with an empty cart back to the shop, without a form', async () => {
     stub(fakeServer());
     renderApp('/checkout');
@@ -251,58 +147,6 @@ describe('checkout page', () => {
     expect(screen.getByRole('link', { name: 'Разгледай продуктите' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Потвърди поръчката' })).not.toBeInTheDocument();
   });
-
-  it('names the empty fields next to them, moves the focus to the first, and sends nothing', async () => {
-    const orders = vi.fn<OrdersHandler>();
-    const user = userEvent.setup();
-    await openCheckout(fakeServer({ initial: LINES }), orders);
-
-    await submit(user);
-
-    const name = screen.getByLabelText('Име и фамилия');
-    expect(name).toHaveAttribute('aria-invalid', 'true');
-    expect(name).toHaveFocus();
-    expect(screen.getByLabelText('Имейл')).toHaveAccessibleDescription('Попълни полето.');
-    expect(
-      screen.getByRole('checkbox', { name: 'Съгласен съм с Общите условия' }),
-    ).toHaveAccessibleDescription('Трябва да приемеш Общите условия, за да поръчаш.');
-    expect(ordersSent(orders)).toBe(0);
-  });
-
-  it('takes away the error of a field as soon as the buyer changes it, and leaves the others', async () => {
-    const user = userEvent.setup();
-    await openCheckout();
-    await submit(user);
-
-    await user.type(screen.getByLabelText('Име и фамилия'), 'T');
-    await acceptTerms(user);
-
-    const name = screen.getByLabelText('Име и фамилия');
-    expect(name).not.toHaveAttribute('aria-invalid');
-    expect(name).not.toHaveAccessibleDescription('Попълни полето.');
-    expect(
-      screen.getByRole('checkbox', { name: 'Съгласен съм с Общите условия' }),
-    ).not.toHaveAttribute('aria-invalid');
-    expect(
-      screen.queryByText('Трябва да приемеш Общите условия, за да поръчаш.'),
-    ).not.toBeInTheDocument();
-    expect(screen.getByLabelText('Имейл')).toHaveAccessibleDescription('Попълни полето.');
-  });
-
-  it('explains a wrong email and a wrong postal code in plain words', async () => {
-    const user = userEvent.setup();
-    await openCheckout();
-
-    await fill(user, { email: 'not-an-email', postalCode: '10' });
-    await acceptTerms(user);
-    await submit(user);
-
-    expect(screen.getByLabelText('Имейл')).toHaveAccessibleDescription('Въведи валиден имейл.');
-    expect(screen.getByLabelText('Пощенски код')).toHaveAccessibleDescription(
-      'Пощенският код е четири цифри.',
-    );
-  });
-
   it('places the order with the total it showed, goes to the confirmation and empties the cart', async () => {
     const server = fakeServer({ initial: LINES });
     const orders = vi.fn<OrdersHandler>(() => Response.json(orderFixture(), { status: 201 }));
@@ -332,25 +176,6 @@ describe('checkout page', () => {
       expectedTotal: 5100,
     });
   });
-
-  it('trims the fields before it sends them', async () => {
-    const orders = vi.fn<OrdersHandler>(() => Response.json(orderFixture(), { status: 201 }));
-    const user = userEvent.setup();
-    await openCheckout(fakeServer({ initial: LINES }), orders);
-
-    await fill(user, { name: '  Test Buyer  ', city: ' Sofia ' });
-    await acceptTerms(user);
-    await submit(user);
-
-    await waitFor(() => {
-      expect(ordersSent(orders)).toBe(1);
-    });
-    expect(bodyOf((orders.mock.calls[0] ?? [])[1])).toMatchObject({
-      name: 'Test Buyer',
-      city: 'Sofia',
-    });
-  });
-
   it('sends one order when the button is pressed twice while it waits', async () => {
     let answer: (response: Response) => void = () => undefined;
     const orders = vi.fn<OrdersHandler>(
@@ -379,7 +204,6 @@ describe('checkout page', () => {
     });
     expect(ordersSent(orders)).toBe(1);
   });
-
   it.each([
     [
       'order.total_changed',
@@ -431,7 +255,6 @@ describe('checkout page', () => {
     });
     expect(screen.getByLabelText('Име и фамилия')).toHaveValue('Test Buyer');
   });
-
   it('sends the buyer to the cart when the server says it is empty', async () => {
     const orders = vi.fn<OrdersHandler>(() => problem(422, 'order.cart_empty'));
     const user = userEvent.setup();
@@ -445,42 +268,6 @@ describe('checkout page', () => {
       expect(location()).toBe('/cart REPLACE');
     });
   });
-
-  it('marks the fields the server refused, next to them', async () => {
-    const orders = vi.fn<OrdersHandler>(() =>
-      problem(400, 'validation.failed', { email: ['bad'], phone: ['bad'] }),
-    );
-    const user = userEvent.setup();
-    await openCheckout(fakeServer({ initial: LINES }), orders);
-    await fill(user);
-    await acceptTerms(user);
-
-    await submit(user);
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('Имейл')).toHaveAttribute('aria-invalid', 'true');
-    });
-    expect(screen.getByLabelText('Имейл')).toHaveAccessibleDescription('Провери това поле.');
-    expect(screen.getByLabelText('Телефон')).toHaveAttribute('aria-invalid', 'true');
-    expect(screen.getByLabelText('Град')).not.toHaveAttribute('aria-invalid');
-  });
-
-  it('moves the focus to the first field the server refused, in the order of the form', async () => {
-    const orders = vi.fn<OrdersHandler>(() =>
-      problem(400, 'validation.failed', { termsAccepted: ['bad'], phone: ['bad'] }),
-    );
-    const user = userEvent.setup();
-    await openCheckout(fakeServer({ initial: LINES }), orders);
-    await fill(user);
-    await acceptTerms(user);
-
-    await submit(user);
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('Телефон')).toHaveFocus();
-    });
-  });
-
   it('says a general thing, not what the server said, when anything else goes wrong', async () => {
     const orders = vi.fn<OrdersHandler>(() => problem(500, 'internal.secret_detail'));
     const user = userEvent.setup();
@@ -495,7 +282,6 @@ describe('checkout page', () => {
     expect(notice).not.toHaveTextContent('secret_detail');
     expect(screen.getByLabelText('Име и фамилия')).toHaveValue('Test Buyer');
   });
-
   it('does not let a buyer order a line that is no longer sold, and does not price its delivery', async () => {
     const orders = vi.fn<OrdersHandler>();
     const shipping = vi.fn<OrdersHandler>();
@@ -518,7 +304,6 @@ describe('checkout page', () => {
     expect(ordersSent(orders)).toBe(0);
     expect(shipping).not.toHaveBeenCalled();
   });
-
   it('has no accessibility violations, with the form empty and with errors shown', async () => {
     const user = userEvent.setup();
     await openCheckout();
