@@ -163,7 +163,9 @@ describe('Admin panel', () => {
 
       const email = screen.getByLabelText('Имейл');
       const password = screen.getByLabelText('Парола');
-      expect(email).toHaveAccessibleDescription('Въведи имейл.');
+      await waitFor(() => {
+        expect(email).toHaveAccessibleDescription('Въведи имейл.');
+      });
       expect(email).toBeInvalid();
       expect(password).toHaveAccessibleDescription('Въведи парола.');
       expect(email).toHaveFocus();
@@ -176,7 +178,9 @@ describe('Admin panel', () => {
 
       await fillAndSubmit('not-an-email', PASSWORD);
 
-      expect(screen.getByLabelText('Имейл')).toHaveAccessibleDescription(/не изглежда правилно/);
+      await waitFor(() => {
+        expect(screen.getByLabelText('Имейл')).toHaveAccessibleDescription(/не изглежда правилно/);
+      });
       expect(requestsTo(fetchMock, '/api/v1/auth/login')).toHaveLength(0);
     });
   });
