@@ -1,78 +1,79 @@
+import type { FieldError, UseFormRegister } from 'react-hook-form';
 import { FormField } from '../../components/FormField';
-import { t, type MessageKey } from '../../i18n';
-import type { StepErrors, StepValues } from './shippingValidation';
+import { formMessages, t } from '../../i18n';
+import type { TariffFormValues } from './shippingValidation';
 
-function message(key: MessageKey | undefined): string | undefined {
+const { read } = formMessages;
+
+/** The translated message of a field, or undefined when the field has no error. */
+function message(error: FieldError | undefined): string | undefined {
+  const key = read(error);
   return key === undefined ? undefined : t(key);
 }
 
+/** The field of the step at `index`. The lint rule keeps numbers out of template strings, so the path is joined. */
+function stepField(index: number, field: 'weight' | 'price') {
+  return ['steps', String(index), field].join('.') as `steps.${number}.${typeof field}`;
+}
+
 interface TariffStepFieldsProps {
-  row: StepValues;
-  /** The place of the step in the list, from 1. */
-  number: number;
+  /** The place of the row in the form, from 0. */
+  index: number;
+  /** A key of the row that stays while it is edited, for the ids of its fields. */
+  rowKey: string;
   currency: string;
-  errors: StepErrors | undefined;
-  /** True for a step that was just added: its weight gets the focus. */
-  hasFocus: boolean;
-  onChange: (field: 'weight' | 'price', value: string) => void;
+  register: UseFormRegister<TariffFormValues>;
+  errors: { weight?: FieldError; price?: FieldError } | undefined;
   onRemove: () => void;
 }
 
 /** One step of the tariff: the heaviest parcel it covers, its price, and a button that removes it. */
 export function TariffStepFields({
-  row,
-  number,
+  index,
+  rowKey,
   currency,
+  register,
   errors,
-  hasFocus,
-  onChange,
   onRemove,
 }: TariffStepFieldsProps) {
-  const key = String(row.key);
+  const number = String(index + 1);
   return (
     <fieldset className="tariff-step">
-      <legend>{t('shipping.step', { number: String(number) })}</legend>
+      <legend>{t('shipping.step', { number })}</legend>
       <FormField
-        id={`shipping-weight-${key}`}
-        name={`weight-${key}`}
+        id={`shipping-weight-${rowKey}`}
+        name={stepField(index, 'weight')}
         label={t('shipping.weight')}
         error={message(errors?.weight)}
       >
         {(control) => (
           <input
             {...control}
+            {...register(stepField(index, 'weight'))}
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            autoFocus={hasFocus}
-            value={row.weight}
-            onChange={(event) => {
-              onChange('weight', event.target.value);
-            }}
           />
         )}
       </FormField>
       <FormField
-        id={`shipping-price-${key}`}
-        name={`price-${key}`}
+        id={`shipping-price-${rowKey}`}
+        name={stepField(index, 'price')}
         label={t('shipping.price', { currency })}
         error={message(errors?.price)}
       >
         {(control) => (
           <input
             {...control}
+            {...register(stepField(index, 'price'))}
             type="text"
             inputMode="decimal"
             autoComplete="off"
-            value={row.price}
-            onChange={(event) => {
-              onChange('price', event.target.value);
-            }}
           />
         )}
       </FormField>
       <button type="button" onClick={onRemove}>
-        {t('shipping.remove', { number: String(number) })}
+        {t('shipping.remove', { number })}
       </button>
     </fieldset>
   );

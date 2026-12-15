@@ -1,15 +1,16 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ApiError,
   currencyFractionDigits,
-  focusField,
   formatMoneyInput,
   type ShippingTariffStep,
 } from '@storefront/shared';
-import { useRef, useState, type SubmitEvent } from 'react';
+import { useRef, useState } from 'react';
+import { useFieldArray, useForm } from 'react-hook-form';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { t, type MessageKey } from '../../i18n';
 import { useStoreMoney } from '../../components/useStoreMoney';
-import { MAX_STEPS, validateTariff, type StepErrors, type StepValues } from './shippingValidation';
+import { MAX_STEPS, tariffSchema } from './shippingValidation';
 import { TariffStepFields } from './TariffStepFields';
 import { useSaveShippingTariff, useShippingTariff } from './useShippingTariff';
 
@@ -22,42 +23,40 @@ interface FormProps {
 
 function TariffForm({ steps, currency, fractionDigits, onReload }: FormProps) {
   const save = useSaveShippingTariff();
-  const nextKey = useRef(steps.length);
   const addButton = useRef<HTMLButtonElement>(null);
-  const [rows, setRows] = useState<StepValues[]>(() =>
-    steps.map((step, index) => ({
-      key: index,
+  const toRows = (from: readonly ShippingTariffStep[]) =>
+    from.map((step) => ({
       weight: String(step.maxWeightGrams),
       price: formatMoneyInput(step.price, fractionDigits),
-    })),
-  );
-  const [errors, setErrors] = useState<Record<number, StepErrors>>({});
+    }));
+  // The error of the field stays until the next try, as the administrator types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    reset,
+    control,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(tariffSchema(fractionDigits)),
+    defaultValues: { steps: toRows(steps) },
+    reValidateMode: 'onSubmit',
+  });
+  // Each row keeps its own id while it is edited, so its errors and its fields follow it.
+  const { fields: rows, append, remove } = useFieldArray({ control, name: 'steps' });
   const [formError, setFormError] = useState<MessageKey | null>(null);
   const [conflict, setConflict] = useState(false);
   const [saved, setSaved] = useState(false);
-  const [newKey, setNewKey] = useState<number | null>(null);
-  const [asking, setAsking] = useState<HTMLFormElement | null>(null);
-
-  function change(key: number, field: 'weight' | 'price', value: string) {
-    setSaved(false);
-    setRows((current) =>
-      current.map((row) => (row.key === key ? { ...row, [field]: value } : row)),
-    );
-  }
+  const [asking, setAsking] = useState(false);
 
   function add() {
-    const key = nextKey.current++;
     setSaved(false);
-    setNewKey(key);
-    setRows((current) => [...current, { key, weight: '', price: '' }]);
+    // The weight of the new row gets the focus.
+    append({ weight: '', price: '' });
   }
 
-  function remove(key: number) {
+  function removeRow(index: number) {
     setSaved(false);
-    setRows((current) => current.filter((row) => row.key !== key));
-    setErrors((current) =>
-      Object.fromEntries(Object.entries(current).filter(([k]) => Number(k) !== key)),
-    );
+    remove(index);
     // The row that had the focus is gone; the button that adds one is where the focus can stay.
     addButton.current?.focus();
   }
@@ -66,14 +65,7 @@ function TariffForm({ steps, currency, fractionDigits, onReload }: FormProps) {
     save.mutate(sent, {
       onSuccess: (result) => {
         setSaved(true);
-        nextKey.current = result.length;
-        setRows(
-          result.map((step, index) => ({
-            key: index,
-            weight: String(step.maxWeightGrams),
-            price: formatMoneyInput(step.price, fractionDigits),
-          })),
-        );
+        reset({ steps: toRows(result) });
       },
       onError: (error: Error) => {
         if (error instanceof ApiError && error.code === 'shipping.tariff_conflict') {
@@ -87,37 +79,30 @@ function TariffForm({ steps, currency, fractionDigits, onReload }: FormProps) {
     });
   }
 
-  function submit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    setFormError(null);
-    setConflict(false);
-    setSaved(false);
-
-    const check = validateTariff(rows, fractionDigits);
-    setErrors(check.errors);
-    if (check.steps === null) {
-      const firstWrong = rows.find((row) => check.errors[row.key] !== undefined);
-      if (firstWrong !== undefined) {
-        focusField(
-          form,
-          check.errors[firstWrong.key]?.weight
-            ? `weight-${String(firstWrong.key)}`
-            : `price-${String(firstWrong.key)}`,
-        );
-      }
-      return;
-    }
+  const submit = handleSubmit((checked) => {
     // No step switches the delivery off, so the buyers cannot order: that is asked first.
-    if (check.steps.length === 0) {
-      setAsking(form);
+    if (checked.length === 0) {
+      setAsking(true);
       return;
     }
-    send(check.steps);
-  }
+    send(checked);
+  });
 
   return (
-    <form onSubmit={submit} noValidate aria-labelledby="shipping-title">
+    <form
+      onSubmit={(event) => {
+        setFormError(null);
+        setConflict(false);
+        setSaved(false);
+        void submit(event);
+      }}
+      // Any change in a field takes back "saved".
+      onChange={() => {
+        setSaved(false);
+      }}
+      noValidate
+      aria-labelledby="shipping-title"
+    >
       <h2 id="shipping-title">{t('shipping.title')}</h2>
       <p>{t('shipping.intro')}</p>
 
@@ -138,17 +123,14 @@ function TariffForm({ steps, currency, fractionDigits, onReload }: FormProps) {
       {rows.length === 0 ? <p className="field-hint">{t('shipping.empty')}</p> : null}
       {rows.map((row, index) => (
         <TariffStepFields
-          key={row.key}
-          row={row}
-          number={index + 1}
+          key={row.id}
+          index={index}
+          rowKey={row.id}
           currency={currency}
-          errors={errors[row.key]}
-          hasFocus={row.key === newKey}
-          onChange={(field, value) => {
-            change(row.key, field, value);
-          }}
+          register={register}
+          errors={errors.steps?.[index]}
           onRemove={() => {
-            remove(row.key);
+            removeRow(index);
           }}
         />
       ))}
@@ -164,16 +146,16 @@ function TariffForm({ steps, currency, fractionDigits, onReload }: FormProps) {
       <p role="status">{saved ? t('shipping.saved') : ''}</p>
 
       <ConfirmDialog
-        open={asking !== null}
+        open={asking}
         title={t('shipping.offDialog.title')}
         confirmLabel={t('shipping.offDialog.confirm')}
         cancelLabel={t('shipping.offDialog.cancel')}
         onConfirm={() => {
-          setAsking(null);
+          setAsking(false);
           send([]);
         }}
         onCancel={() => {
-          setAsking(null);
+          setAsking(false);
         }}
       >
         <p>{t('shipping.offDialog.message')}</p>

@@ -1,62 +1,72 @@
 import { parseMoneyInput, type ShippingTariffStep } from '@storefront/shared';
-import type { MessageKey } from '../../i18n';
+import { z } from 'zod';
+import { formMessages } from '../../i18n';
+
+const { key } = formMessages;
 
 /** The limits of the API (`ShippingTariffService`), which stays the judge. */
 export const MAX_STEPS = 20;
 export const MAX_WEIGHT_GRAMS = 1_000_000;
 export const MAX_PRICE = 100_000_000;
 
-/** What the administrator typed in one step. The key stays with the row while it is edited, so errors follow it. */
-export interface StepValues {
-  key: number;
-  weight: string;
-  price: string;
+/** The weight of a step in grams, or null when it is not a whole number from 1 to the limit. */
+function readWeight(text: string): number | null {
+  const trimmed = text.trim();
+  const weight = /^[0-9]+$/.test(trimmed) ? Number(trimmed) : null;
+  return weight === null || weight < 1 || weight > MAX_WEIGHT_GRAMS ? null : weight;
 }
 
-export interface StepErrors {
-  weight?: MessageKey;
-  price?: MessageKey;
+/**
+ * The tariff form (decision 0040): every row is checked, with the prices read in the currency that has `fractionDigits`
+ * decimals (F21), and the second of two rows with the same weight is marked. The steps are sent in the order of the rows.
+ */
+export function tariffSchema(fractionDigits: number) {
+  const money = (text: string) => parseMoneyInput(text, fractionDigits);
+  return z
+    .object({
+      steps: z.array(
+        z.object({
+          weight: z
+            .string()
+            .refine((text) => readWeight(text) !== null, key('shipping.error.weightInvalid')),
+          price: z
+            .string()
+            .refine((text) => money(text) !== null, key('shipping.error.priceInvalid'))
+            .refine((text) => (money(text) ?? 0) <= MAX_PRICE, key('shipping.error.priceTooHigh')),
+        }),
+      ),
+    })
+    .superRefine((values, issues) => {
+      const seen = new Set<number>();
+      values.steps.forEach((step, index) => {
+        const weight = readWeight(step.weight);
+        if (weight === null) {
+          return;
+        }
+        if (seen.has(weight)) {
+          issues.addIssue({
+            code: 'custom',
+            path: ['steps', index, 'weight'],
+            message: key('shipping.error.weightRepeated'),
+          });
+        }
+        seen.add(weight);
+      });
+    })
+    .transform((values, issues): ShippingTariffStep[] => {
+      const steps: ShippingTariffStep[] = [];
+      for (const step of values.steps) {
+        const weight = readWeight(step.weight);
+        const price = money(step.price);
+        // The checks above have refused these already; this only tells the types.
+        if (weight === null || price === null) {
+          issues.addIssue({ code: 'custom', message: key('form.error.invalid') });
+          return z.NEVER;
+        }
+        steps.push({ maxWeightGrams: weight, price });
+      }
+      return steps;
+    });
 }
 
-export interface TariffCheck {
-  /** The errors by the key of the row. */
-  errors: Record<number, StepErrors>;
-  /** The steps to send, or null when any row is wrong. */
-  steps: ShippingTariffStep[] | null;
-}
-
-/** Checks every row, with the prices read in the currency that has `fractionDigits` decimals. */
-export function validateTariff(rows: readonly StepValues[], fractionDigits: number): TariffCheck {
-  const errors: Record<number, StepErrors> = {};
-  const steps: ShippingTariffStep[] = [];
-  const seen = new Set<number>();
-
-  for (const row of rows) {
-    const weightText = row.weight.trim();
-    const weight = /^[0-9]+$/.test(weightText) ? Number(weightText) : null;
-    const price = parseMoneyInput(row.price, fractionDigits);
-    const rowErrors: StepErrors = {};
-
-    if (weight === null || weight < 1 || weight > MAX_WEIGHT_GRAMS) {
-      rowErrors.weight = 'shipping.error.weightInvalid';
-    } else if (seen.has(weight)) {
-      rowErrors.weight = 'shipping.error.weightRepeated';
-    } else {
-      seen.add(weight);
-    }
-
-    if (price === null) {
-      rowErrors.price = 'shipping.error.priceInvalid';
-    } else if (price > MAX_PRICE) {
-      rowErrors.price = 'shipping.error.priceTooHigh';
-    }
-
-    if (rowErrors.weight !== undefined || rowErrors.price !== undefined) {
-      errors[row.key] = rowErrors;
-    } else if (weight !== null && price !== null) {
-      steps.push({ maxWeightGrams: weight, price });
-    }
-  }
-
-  return { errors, steps: Object.keys(errors).length === 0 ? steps : null };
-}
+export type TariffFormValues = z.input<ReturnType<typeof tariffSchema>>;

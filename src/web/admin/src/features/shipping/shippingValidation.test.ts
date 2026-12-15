@@ -1,9 +1,40 @@
 import { describe, expect, it } from 'vitest';
-import { validateTariff, type StepValues } from './shippingValidation';
+import type { ShippingTariffStep } from '@storefront/shared';
+import { formMessages, type MessageKey } from '../../i18n';
+import { tariffSchema } from './shippingValidation';
+
+interface StepValues {
+  key: number;
+  weight: string;
+  price: string;
+}
+
+type StepErrors = Partial<Record<'weight' | 'price', MessageKey>>;
+
+/** The schema as the form uses it: the steps to send, or the text key of the first failed check of each field by the key of its row. */
+function validateTariff(
+  rows: readonly StepValues[],
+  fractionDigits: number,
+): { errors: Record<number, StepErrors>; steps: ShippingTariffStep[] | null } {
+  const result = tariffSchema(fractionDigits).safeParse({
+    steps: rows.map(({ weight, price }) => ({ weight, price })),
+  });
+  if (result.success) {
+    return { errors: {}, steps: result.data };
+  }
+  const errors: Record<number, StepErrors> = {};
+  for (const issue of result.error.issues) {
+    const [, index, field] = issue.path as [string, number, 'weight' | 'price'];
+    const rowKey = rows[index]?.key ?? -1;
+    errors[rowKey] ??= {};
+    errors[rowKey][field] ??= formMessages.read(issue);
+  }
+  return { errors, steps: null };
+}
 
 const row = (key: number, weight: string, price: string): StepValues => ({ key, weight, price });
 
-describe('validateTariff', () => {
+describe('tariffSchema', () => {
   it('turns the typed weights and prices into steps, the price in the smallest unit', () => {
     const check = validateTariff([row(0, '1000', '6'), row(1, ' 5000 ', '9,50')], 2);
 
