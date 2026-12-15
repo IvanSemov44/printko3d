@@ -1,46 +1,43 @@
-import type { MessageKey } from '../../i18n';
+import { z } from 'zod';
+import { formMessages } from '../../i18n';
 import { SLUG_FORMAT, SLUG_MAX_LENGTH } from './slug';
+
+const { key } = formMessages;
 
 export const NAME_MAX_LENGTH = 200;
 export const DESCRIPTION_MAX_LENGTH = 2000;
 
-export interface CategoryFormValues {
-  name: string;
-  slug: string;
-  description: string;
-  sortOrder: string;
-}
-
-export type CategoryFormErrors = Partial<Record<keyof CategoryFormValues, MessageKey>>;
-
 /**
- * Checks the form before it is sent. The API checks the same rules again and is the real judge;
- * this shows the problem next to the field without a round trip.
+ * The category form (decision 0040). The API checks the same rules again and is the real judge; this shows the problem next to
+ * the field without a round trip. The name is sent without the outer spaces; the description as it was typed, or null when it
+ * is only spaces; the sort order as a whole number.
  */
-export function validateCategory(values: CategoryFormValues): CategoryFormErrors {
-  const errors: CategoryFormErrors = {};
+export const categorySchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(1, key('categories.error.nameRequired'))
+    .max(NAME_MAX_LENGTH, key('categories.error.nameTooLong')),
+  slug: z
+    .string()
+    .min(1, key('categories.error.slugRequired'))
+    .max(SLUG_MAX_LENGTH, key('categories.error.slugInvalid'))
+    .regex(SLUG_FORMAT, key('categories.error.slugInvalid')),
+  parentId: z.string().transform((parentId) => (parentId === '' ? null : parentId)),
+  description: z
+    .string()
+    .max(DESCRIPTION_MAX_LENGTH, key('categories.error.descriptionTooLong'))
+    .transform((description) => (description.trim() === '' ? null : description)),
+  sortOrder: z
+    .string()
+    .trim()
+    .regex(/^\d+$/, key('categories.error.sortOrderInvalid'))
+    .refine(
+      (sortOrder) => Number.isSafeInteger(Number(sortOrder)),
+      key('categories.error.sortOrderInvalid'),
+    )
+    .transform(Number),
+  isActive: z.boolean(),
+});
 
-  const name = values.name.trim();
-  if (name === '') {
-    errors.name = 'categories.error.nameRequired';
-  } else if (name.length > NAME_MAX_LENGTH) {
-    errors.name = 'categories.error.nameTooLong';
-  }
-
-  if (values.slug === '') {
-    errors.slug = 'categories.error.slugRequired';
-  } else if (values.slug.length > SLUG_MAX_LENGTH || !SLUG_FORMAT.test(values.slug)) {
-    errors.slug = 'categories.error.slugInvalid';
-  }
-
-  if (values.description.length > DESCRIPTION_MAX_LENGTH) {
-    errors.description = 'categories.error.descriptionTooLong';
-  }
-
-  const sortOrder = values.sortOrder.trim();
-  if (!/^\d+$/.test(sortOrder) || !Number.isSafeInteger(Number(sortOrder))) {
-    errors.sortOrder = 'categories.error.sortOrderInvalid';
-  }
-
-  return errors;
-}
+export type CategoryFormValues = z.input<typeof categorySchema>;

@@ -1,29 +1,25 @@
-import {
-  ApiError,
-  focusField,
-  useFormValues,
-  type AdminCategory,
-  type CategoryInput,
-} from '@storefront/shared';
-import { useState, type SubmitEvent } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ApiError, type AdminCategory } from '@storefront/shared';
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
 import { FormField } from '../../components/FormField';
-import { t, type MessageKey } from '../../i18n';
-import {
-  DESCRIPTION_MAX_LENGTH,
-  NAME_MAX_LENGTH,
-  validateCategory,
-  type CategoryFormErrors,
-} from './categoryValidation';
+import { formMessages, t, type MessageKey } from '../../i18n';
+import { categorySchema, DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH } from './categoryValidation';
 import { SLUG_MAX_LENGTH, slugFromName } from './slug';
 import { useAdminCategories, useCreateCategory, useUpdateCategory } from './useCategories';
 
-const FIELD_ORDER = ['name', 'slug', 'parentId', 'description', 'sortOrder'] as const;
-type FieldName = (typeof FIELD_ORDER)[number];
-type FieldErrors = CategoryFormErrors & { parentId?: MessageKey };
+const { read, showServerFieldError } = formMessages;
+
+/** The errors of the server that belong next to a field. */
+const SERVER_FIELD_ERRORS = {
+  'category.slug_taken': { field: 'slug', message: 'categories.error.slugTaken' },
+  'category.parent_not_found': { field: 'parentId', message: 'categories.error.parentNotFound' },
+} as const;
 
 /** The translated message of a field, or undefined when the field has no error. */
-function message(key: MessageKey | undefined): string | undefined {
+function message(error: { readonly message?: string } | undefined): string | undefined {
+  const key = read(error);
   return key === undefined ? undefined : t(key);
 }
 
@@ -42,17 +38,27 @@ function CategoryForm({ category, categories, onReload }: FormProps) {
 
   // A new category goes to the end of the list unless the administrator says otherwise.
   const nextSortOrder = Math.max(-1, ...categories.map((item) => item.sortOrder)) + 1;
-  const { values, setValue } = useFormValues({
-    name: category?.name ?? '',
-    slug: category?.slug ?? '',
-    parentId: category?.parentId ?? '',
-    description: category?.description ?? '',
-    sortOrder: String(category?.sortOrder ?? nextSortOrder),
+  // The error of the field stays until the next try, as the administrator types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    setError,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(categorySchema),
+    defaultValues: {
+      name: category?.name ?? '',
+      slug: category?.slug ?? '',
+      parentId: category?.parentId ?? '',
+      description: category?.description ?? '',
+      sortOrder: String(category?.sortOrder ?? nextSortOrder),
+      isActive: category?.isActive ?? true,
+    },
+    reValidateMode: 'onSubmit',
   });
   // The slug follows the name only for a new category, and only until the administrator edits it.
   const [slugEdited, setSlugEdited] = useState(isEdit);
-  const [isActive, setIsActive] = useState(category?.isActive ?? true);
-  const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<MessageKey | null>(null);
   const [conflict, setConflict] = useState(false);
 
@@ -63,16 +69,12 @@ function CategoryForm({ category, categories, onReload }: FormProps) {
     (item) => item.parentId === null && item.id !== category?.id,
   );
 
-  function handleError(error: Error, form: HTMLFormElement) {
-    const code = error instanceof ApiError ? error.code : null;
-    if (error instanceof ApiError && error.status === 409 && code === 'category.slug_taken') {
-      setErrors({ slug: 'categories.error.slugTaken' });
-      focusField(form, 'slug');
-    } else if (error instanceof ApiError && error.status === 409) {
+  function handleError(error: Error) {
+    if (showServerFieldError(error, setError, SERVER_FIELD_ERRORS)) {
+      return;
+    }
+    if (error instanceof ApiError && error.status === 409) {
       setConflict(true);
-    } else if (error instanceof ApiError && code === 'category.parent_not_found') {
-      setErrors({ parentId: 'categories.error.parentNotFound' });
-      focusField(form, 'parentId');
     } else if (error instanceof ApiError && error.status === 400) {
       setFormError('categories.error.rejected');
     } else {
@@ -80,45 +82,30 @@ function CategoryForm({ category, categories, onReload }: FormProps) {
     }
   }
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    setFormError(null);
-    setConflict(false);
-
-    const found: FieldErrors = validateCategory(values);
-    setErrors(found);
-    const firstInvalid = FIELD_ORDER.find((field: FieldName) => found[field] !== undefined);
-    if (firstInvalid) {
-      focusField(form, firstInvalid);
-      return;
-    }
-
-    const input: CategoryInput = {
-      name: values.name.trim(),
-      slug: values.slug,
-      parentId: values.parentId === '' ? null : values.parentId,
-      description: values.description.trim() === '' ? null : values.description,
-      sortOrder: Number(values.sortOrder),
-      isActive,
-    };
+  const submit = handleSubmit((input) => {
     const callbacks = {
       onSuccess: () => {
         void navigate('/categories');
       },
-      onError: (error: Error) => {
-        handleError(error, form);
-      },
+      onError: handleError,
     };
     if (category) {
       update.mutate({ id: category.id, input, version: category.version }, callbacks);
     } else {
       create.mutate(input, callbacks);
     }
-  }
+  });
 
   return (
-    <form onSubmit={handleSubmit} noValidate aria-labelledby="category-form-title">
+    <form
+      onSubmit={(event) => {
+        setFormError(null);
+        setConflict(false);
+        void submit(event);
+      }}
+      noValidate
+      aria-labelledby="category-form-title"
+    >
       <h2 id="category-form-title">
         {isEdit ? t('categories.editTitle') : t('categories.newTitle')}
       </h2>
@@ -146,16 +133,16 @@ function CategoryForm({ category, categories, onReload }: FormProps) {
         {(control) => (
           <input
             {...control}
+            {...register('name', {
+              onChange: (event: { target: { value: string } }) => {
+                if (!slugEdited) {
+                  setValue('slug', slugFromName(event.target.value));
+                }
+              },
+            })}
             type="text"
             autoComplete="off"
-            value={values.name}
             maxLength={NAME_MAX_LENGTH + 50}
-            onChange={(event) => {
-              setValue('name', event.target.value);
-              if (!slugEdited) {
-                setValue('slug', slugFromName(event.target.value));
-              }
-            }}
           />
         )}
       </FormField>
@@ -170,16 +157,16 @@ function CategoryForm({ category, categories, onReload }: FormProps) {
         {(control) => (
           <input
             {...control}
+            {...register('slug', {
+              onChange: () => {
+                setSlugEdited(true);
+              },
+            })}
             type="text"
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            value={values.slug}
             maxLength={SLUG_MAX_LENGTH + 50}
-            onChange={(event) => {
-              setSlugEdited(true);
-              setValue('slug', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -192,14 +179,7 @@ function CategoryForm({ category, categories, onReload }: FormProps) {
         error={message(errors.parentId)}
       >
         {(control) => (
-          <select
-            {...control}
-            value={values.parentId}
-            disabled={hasChildren}
-            onChange={(event) => {
-              setValue('parentId', event.target.value);
-            }}
-          >
+          <select {...control} {...register('parentId')} disabled={hasChildren}>
             <option value="">{t('categories.form.noParent')}</option>
             {parentOptions.map((option) => (
               <option key={option.id} value={option.id}>
@@ -219,12 +199,9 @@ function CategoryForm({ category, categories, onReload }: FormProps) {
         {(control) => (
           <textarea
             {...control}
+            {...register('description')}
             rows={4}
-            value={values.description}
             maxLength={DESCRIPTION_MAX_LENGTH + 100}
-            onChange={(event) => {
-              setValue('description', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -239,13 +216,10 @@ function CategoryForm({ category, categories, onReload }: FormProps) {
         {(control) => (
           <input
             {...control}
+            {...register('sortOrder')}
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            value={values.sortOrder}
-            onChange={(event) => {
-              setValue('sortOrder', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -258,15 +232,7 @@ function CategoryForm({ category, categories, onReload }: FormProps) {
         </p>
       ) : (
         <div className="field-check">
-          <input
-            id="category-active"
-            name="isActive"
-            type="checkbox"
-            checked={isActive}
-            onChange={(event) => {
-              setIsActive(event.target.checked);
-            }}
-          />
+          <input id="category-active" {...register('isActive')} type="checkbox" />
           <label htmlFor="category-active">{t('categories.form.active')}</label>
         </div>
       )}

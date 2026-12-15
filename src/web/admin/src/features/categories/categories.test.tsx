@@ -410,7 +410,9 @@ describe('Category form', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
 
     const name = screen.getByLabelText('Име');
-    expect(name).toBeInvalid();
+    await waitFor(() => {
+      expect(name).toBeInvalid();
+    });
     expect(name).toHaveAccessibleDescription('Въведи име.');
     expect(name).toHaveFocus();
     expect(screen.getByLabelText(/Слъг/)).toHaveAccessibleDescription(/само малки латински букви/);
@@ -504,6 +506,24 @@ describe('Category form', () => {
             version: 3,
           },
         },
+      ]);
+    });
+
+    it('saves a category with subcategories although its parent cannot be chosen', async () => {
+      const api = fakeApi([FIGURES, DRAGONS, TOYS]);
+      renderAt('/categories/figures');
+      await screen.findByLabelText('Име');
+
+      type('Име', 'Нови фигури');
+      fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+
+      expect(await screen.findByRole('list', { name: 'Категории' })).toBeInTheDocument();
+      expect(api.writes()).toEqual([
+        expect.objectContaining({
+          method: 'PUT',
+          url: `${BASE}/figures`,
+          body: expect.objectContaining({ name: 'Нови фигури', parentId: null }) as unknown,
+        }),
       ]);
     });
 
