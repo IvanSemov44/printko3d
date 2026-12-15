@@ -465,7 +465,9 @@ describe('Product form', () => {
 
     click('Запази');
 
-    expect(screen.getByLabelText('Категория')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Категория')).toHaveFocus();
+    });
     expect(screen.getByLabelText('Категория')).toHaveAccessibleDescription('Избери категория.');
     expect(screen.getByLabelText('Име')).toHaveAccessibleDescription('Въведи име.');
     expect(screen.getByLabelText('Адрес (слъг)')).toHaveAccessibleDescription(/Въведи адрес\./);
@@ -497,7 +499,9 @@ describe('Product form', () => {
     type('Срок за изработка (дни)', '0');
     click('Запази');
 
-    expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveFocus();
+    });
     expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveAccessibleDescription(/поне 1/);
   });
 
@@ -686,7 +690,9 @@ describe('Product form', () => {
       type('Наличност на „Син“', '3');
       click('Запази');
 
-      expect(screen.getByLabelText('Наличност на „Червен“')).toHaveFocus();
+      await waitFor(() => {
+        expect(screen.getByLabelText('Наличност на „Червен“')).toHaveFocus();
+      });
       expect(screen.getByLabelText('Наличност на „Червен“')).toHaveAccessibleDescription(
         /цяло число, 0 или повече/,
       );
@@ -703,6 +709,27 @@ describe('Product form', () => {
         leadTimeDays: null,
         variantStock: { a1: 3, a2: 0 },
       });
+    });
+
+    it('moves the focus to the lead time before a wrong field lower in the form, although the lead time appeared later', async () => {
+      const api = fakeApi([], CATEGORY_LIST);
+      renderAt('/products/new');
+      await screen.findByLabelText('Име');
+      type('Категория', 'figures');
+      type('Име', 'Дракон');
+
+      fireEvent.change(screen.getByLabelText('Вид наличност'), {
+        target: { value: 'MadeToOrder' },
+      });
+      type('Срок за изработка (дни)', '0');
+      type('SEO заглавие', 'а'.repeat(201));
+      click('Запази');
+
+      await waitFor(() => {
+        expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveFocus();
+      });
+      expect(screen.getByLabelText('SEO заглавие')).toBeInvalid();
+      expect(api.writes()).toEqual([]);
     });
   });
 });
