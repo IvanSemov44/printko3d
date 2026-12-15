@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { validateLogin } from './loginValidation';
+import { formMessages, type MessageKey } from '../../i18n';
+import { loginSchema } from './loginValidation';
 
-describe('validateLogin', () => {
+type LoginErrors = Partial<Record<'email' | 'password', MessageKey>>;
+
+/** The errors of the schema as the form shows them: the text key of the first failed check of each field. */
+function validateLogin(values: { email: string; password: string }): LoginErrors {
+  const result = loginSchema.safeParse(values);
+  const errors: LoginErrors = {};
+  for (const issue of result.error?.issues ?? []) {
+    const field = issue.path[0] as keyof LoginErrors;
+    errors[field] ??= formMessages.read(issue);
+  }
+  return errors;
+}
+
+describe('loginSchema', () => {
   it('accepts an email and a password', () => {
     expect(validateLogin({ email: 'admin@example.test', password: 'x' })).toEqual({});
   });

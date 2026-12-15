@@ -1,8 +1,12 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError } from '@storefront/shared';
-import { useRef, useState, type SubmitEvent } from 'react';
-import { t, type MessageKey } from '../../i18n';
-import { validateLogin, type LoginErrors } from './loginValidation';
+import { useForm } from 'react-hook-form';
+import { FormField } from '../../components/FormField';
+import { formMessages, t, type MessageKey } from '../../i18n';
+import { loginSchema } from './loginValidation';
 import { useLogin } from './useAdminSession';
+
+const { read } = formMessages;
 
 /** The same text for a wrong email, a wrong password and a locked account: the API does not say which. */
 function messageFor(error: Error): MessageKey {
@@ -17,86 +21,73 @@ function messageFor(error: Error): MessageKey {
   return 'auth.error.unavailable';
 }
 
-function field(data: FormData, name: string): string {
-  const value = data.get(name);
-  return typeof value === 'string' ? value : '';
-}
-
 export function LoginForm() {
   const login = useLogin();
-  const [errors, setErrors] = useState<LoginErrors>({});
-  const emailInput = useRef<HTMLInputElement>(null);
-  const passwordInput = useRef<HTMLInputElement>(null);
+  // The error of the field stays until the next try, as the administrator types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    resetField,
+    setFocus,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(loginSchema),
+    defaultValues: { email: '', password: '' },
+    reValidateMode: 'onSubmit',
+  });
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const data = new FormData(event.currentTarget);
-    const values = { email: field(data, 'email').trim(), password: field(data, 'password') };
-
-    const found = validateLogin(values);
-    setErrors(found);
-    if (found.email) {
-      emailInput.current?.focus();
-      return;
-    }
-    if (found.password) {
-      passwordInput.current?.focus();
-      return;
-    }
-
+  const submit = handleSubmit((values) => {
     login.mutate(values, {
       onError: () => {
         // Do not keep the wrong password in the page.
-        if (passwordInput.current) {
-          passwordInput.current.value = '';
-          passwordInput.current.focus();
-        }
+        resetField('password');
+        setFocus('password');
       },
     });
-  }
+  });
+
+  const emailError = read(errors.email);
+  const passwordError = read(errors.password);
 
   return (
-    <form onSubmit={handleSubmit} noValidate aria-labelledby="login-title">
+    <form
+      onSubmit={(event) => {
+        void submit(event);
+      }}
+      noValidate
+      aria-labelledby="login-title"
+    >
       <h2 id="login-title">{t('auth.title')}</h2>
       {login.error ? (
         <p role="alert" className="form-error">
           {t(messageFor(login.error))}
         </p>
       ) : null}
-      <div className="field">
-        <label htmlFor="login-email">{t('auth.email')}</label>
-        <input
-          ref={emailInput}
-          id="login-email"
-          name="email"
-          type="email"
-          autoComplete="username"
-          aria-invalid={errors.email ? true : undefined}
-          aria-describedby={errors.email ? 'login-email-error' : undefined}
-        />
-        {errors.email ? (
-          <p id="login-email-error" className="field-error">
-            {t(errors.email)}
-          </p>
-        ) : null}
-      </div>
-      <div className="field">
-        <label htmlFor="login-password">{t('auth.password')}</label>
-        <input
-          ref={passwordInput}
-          id="login-password"
-          name="password"
-          type="password"
-          autoComplete="current-password"
-          aria-invalid={errors.password ? true : undefined}
-          aria-describedby={errors.password ? 'login-password-error' : undefined}
-        />
-        {errors.password ? (
-          <p id="login-password-error" className="field-error">
-            {t(errors.password)}
-          </p>
-        ) : null}
-      </div>
+      <FormField
+        id="login-email"
+        name="email"
+        label={t('auth.email')}
+        error={emailError === undefined ? undefined : t(emailError)}
+      >
+        {(control) => (
+          <input {...control} {...register('email')} type="email" autoComplete="username" />
+        )}
+      </FormField>
+      <FormField
+        id="login-password"
+        name="password"
+        label={t('auth.password')}
+        error={passwordError === undefined ? undefined : t(passwordError)}
+      >
+        {(control) => (
+          <input
+            {...control}
+            {...register('password')}
+            type="password"
+            autoComplete="current-password"
+          />
+        )}
+      </FormField>
       <button type="submit" disabled={login.isPending}>
         {login.isPending ? t('auth.submitting') : t('auth.submit')}
       </button>
