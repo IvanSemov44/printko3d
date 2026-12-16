@@ -39,3 +39,6 @@ export const categorySchema = z.object({
     .transform(Number),
   isActive: z.boolean(),
 });
+
+/** The values of the category form as the fields hold them, before the schema turns them into the input of the API. */
+export type CategoryFormValues = z.input<typeof categorySchema>;
