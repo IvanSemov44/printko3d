@@ -1,9 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ApiError, type AdminCategory, type AdminProduct } from '@storefront/shared';
+import { ApiError, FormField, type AdminCategory, type AdminProduct } from '@storefront/shared';
 import { useState } from 'react';
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
-import { FormField } from '../../components/FormField';
 import { StatusBadge } from '../../components/StatusBadge';
 import { formMessages, t, type MessageKey } from '../../i18n';
 import { buildCategoryTree } from '../categories/categoryTree';

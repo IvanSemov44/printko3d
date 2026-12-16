@@ -1,9 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ApiError, resetCustomerPassword } from '@storefront/shared';
+import { ApiError, FormField, resetCustomerPassword } from '@storefront/shared';
 import { useMutation } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
-import { FormField } from '../../components/FormField';
 import { formMessages } from '../../i18n';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';

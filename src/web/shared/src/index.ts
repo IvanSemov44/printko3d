@@ -3,6 +3,8 @@ export type { ApiStatusProps } from './ApiStatus';
 export { loadRuntimeConfig } from './config';
 export type { RuntimeConfig } from './config';
 export { checkApiHealth } from './health';
+export { FormField } from './FormField';
+export type { FieldControlProps, FormFieldProps } from './FormField';
 export { createFormMessages } from './forms';
 export type { ServerFieldError } from './forms';
 export { createTranslator } from './i18n';

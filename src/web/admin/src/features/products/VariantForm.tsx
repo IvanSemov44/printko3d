@@ -3,6 +3,7 @@ import {
   ApiError,
   currencyFractionDigits,
   formatMoneyInput,
+  FormField,
   type AdminProduct,
   type AdminVariant,
   type StoreMoneySettings,
@@ -10,7 +11,6 @@ import {
 
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { FormField } from '../../components/FormField';
 import { formMessages, t, type MessageKey } from '../../i18n';
 import { useAddVariant, useUpdateVariant } from './useProducts';
 import {
