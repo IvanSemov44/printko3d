@@ -6,6 +6,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The server refuses a new category with this status and code; every other request goes to the fake API. */
+function refuseNewCategory(status: number, code: string) {
+  const fakeFetch = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    init?.method === 'POST' && url === BASE
+      ? Promise.resolve(Response.json({ code }, { status }))
+      : fakeFetch(url, init),
+  );
+}
+
 describe('Category form', () => {
   it('suggests the slug from the name while typing', async () => {
     fakeApi([]);
@@ -90,6 +100,41 @@ describe('Category form', () => {
     expect(screen.getByLabelText(/Слъг/)).toHaveFocus();
     expect(screen.getByLabelText('Име')).toHaveValue('Фигури');
     expect(api.writes()).toHaveLength(1);
+  });
+
+  it('puts "the parent no longer exists" next to the parent field', async () => {
+    fakeApi([FIGURES]);
+    refuseNewCategory(404, 'category.parent_not_found');
+    renderAt('/categories/new');
+    await screen.findByLabelText('Име');
+    type('Име', 'Дракони');
+    type('Родителска категория', 'figures');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Родителска категория')).toHaveAccessibleDescription(
+        'Избраната родителска категория вече не съществува. Избери друга.',
+      );
+    });
+    expect(screen.getByLabelText('Родителска категория')).toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [400, 'validation.failed', 'Сървърът не прие данните. Провери полетата и опитай отново.'],
+    [500, 'server.error', 'Записването не успя. Опитай отново след малко.'],
+  ])('says so above the form when the server answers %i', async (status, code, text) => {
+    fakeApi([FIGURES]);
+    refuseNewCategory(status, code);
+    renderAt('/categories/new');
+    await screen.findByLabelText('Име');
+    type('Име', 'Кутии');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.getByLabelText('Име')).toHaveValue('Кутии');
   });
 
   it('offers only top-level categories as a parent', async () => {
