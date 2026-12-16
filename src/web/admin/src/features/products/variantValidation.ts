@@ -108,9 +108,14 @@ export function variantSchema(context: VariantContext) {
       const price = money(values.price);
       const weightGrams = parseWholeNumber(values.weightGrams);
       const attributes = parseAttributes(values.attributes);
-      // The checks above have refused these already; this only tells the types.
+      // The checks above have refused these already; this only tells the types. The issue still names its field, so if a
+      // later change makes it reachable, the form shows it there instead of refusing to save without a word.
       if (price === null || weightGrams === null || attributes === null) {
-        issues.addIssue({ code: 'custom', message: key('form.error.invalid') });
+        issues.addIssue({
+          code: 'custom',
+          path: [price === null ? 'price' : weightGrams === null ? 'weightGrams' : 'attributes'],
+          message: key('form.error.invalid'),
+        });
         return z.NEVER;
       }
       return {

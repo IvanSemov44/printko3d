@@ -55,12 +55,17 @@ export function tariffSchema(fractionDigits: number) {
     })
     .transform((values, issues): ShippingTariffStep[] => {
       const steps: ShippingTariffStep[] = [];
-      for (const step of values.steps) {
+      for (const [index, step] of values.steps.entries()) {
         const weight = readWeight(step.weight);
         const price = money(step.price);
-        // The checks above have refused these already; this only tells the types.
+        // The checks above have refused these already; this only tells the types. The issue still names its field, so if a
+        // later change makes it reachable, the form shows it there instead of refusing to save without a word.
         if (weight === null || price === null) {
-          issues.addIssue({ code: 'custom', message: key('form.error.invalid') });
+          issues.addIssue({
+            code: 'custom',
+            path: ['steps', index, weight === null ? 'weight' : 'price'],
+            message: key('form.error.invalid'),
+          });
           return z.NEVER;
         }
         steps.push({ maxWeightGrams: weight, price });
