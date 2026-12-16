@@ -1,14 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  BASE,
-  threeImages,
-  fakeApi,
-  openSection,
-  list,
-  altTexts,
-  button,
-} from '../../testing/imagesApi';
+import { BASE, threeImages } from '../../testing/imageData';
+import { fakeApi, openSection, list, altTexts, button } from '../../testing/imagesApi';
 
 afterEach(() => {
   vi.unstubAllGlobals();
