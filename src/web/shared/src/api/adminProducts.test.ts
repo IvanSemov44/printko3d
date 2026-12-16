@@ -306,20 +306,27 @@ describe('admin products API', () => {
     ).rejects.toMatchObject({ status: 413, code: 'image.too_large' });
   });
 
-  it('changes, sets as primary, moves and deletes an image at its own addresses', async () => {
+  it('changes, sets as primary and moves an image at its own addresses', async () => {
     const fetchMock = stubFetch(Response.json(PRODUCT_DTO));
 
     await updateProductImage('p1', 'i1', { altText: 'Нов', variantId: null });
     await setPrimaryProductImage('p1', 'i1');
     await moveProductImage('p1', 'i1', 'Down');
-    await deleteProductImage('p1', 'i1');
 
     const calls = fetchMock.mock.calls.map(([url, init]) => [init?.method, url, bodyOf(init)]);
     expect(calls).toEqual([
       ['PUT', '/api/v1/admin/products/p1/images/i1', { altText: 'Нов', variantId: null }],
       ['PUT', '/api/v1/admin/products/p1/images/i1/primary', {}],
       ['POST', '/api/v1/admin/products/p1/images/i1/move', { direction: 'Down' }],
-      ['DELETE', '/api/v1/admin/products/p1/images/i1', undefined],
     ]);
+  });
+
+  it('deletes an image at its address and reads nothing back, because the API answers 204', async () => {
+    const fetchMock = stubFetch(new Response(null, { status: 204 }));
+
+    await expect(deleteProductImage('p1', 'i1')).resolves.toBeUndefined();
+
+    const calls = fetchMock.mock.calls.map(([url, init]) => [init?.method, url, bodyOf(init)]);
+    expect(calls).toEqual([['DELETE', '/api/v1/admin/products/p1/images/i1', undefined]]);
   });
 });
