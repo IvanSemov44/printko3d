@@ -45,9 +45,12 @@ const SERVER_FIELD_ERRORS = {
   'product.category_not_found': { field: 'categoryId', message: 'products.error.categoryNotFound' },
 } as const;
 
-/** The field of the stock of the variant at `index`. The lint rule keeps numbers out of template strings, so the path is joined. */
-function stockField(index: number) {
-  return ['variantStock', String(index)].join('.') as `variantStock.${number}`;
+/**
+ * The field of the stock of a variant, by its id and not by its place, so a typed value stays with its variant when the variants
+ * are moved. A variant id is a UUID with dashes, so react-hook-form does not take it for an array index.
+ */
+function stockField(variantId: string) {
+  return `variantStock.${variantId}` as const;
 }
 
 /** The translated message of a field, or undefined when the field has no error. */
@@ -115,7 +118,7 @@ function ProductForm({ product, categories, onReload }: FormProps) {
       fulfilmentType: product?.fulfilmentType ?? 'InStock',
       leadTimeDays:
         product?.leadTimeDays === null || product === undefined ? '' : String(product.leadTimeDays),
-      variantStock: stockVariantIds.map(() => ''),
+      variantStock: Object.fromEntries(stockVariantIds.map((id) => [id, ''])),
       seoTitle: product?.seoTitle ?? '',
       seoDescription: product?.seoDescription ?? '',
     },
@@ -158,10 +161,9 @@ function ProductForm({ product, categories, onReload }: FormProps) {
       setFocus(firstInvalid);
       return;
     }
-    const firstBadStock = stockVariantIds.findIndex(
-      (_, index) => found.variantStock?.[index] !== undefined,
-    );
-    if (firstBadStock !== -1) {
+    // In the order the variants are shown, which is the order of stockVariantIds.
+    const firstBadStock = stockVariantIds.find((id) => found.variantStock?.[id] !== undefined);
+    if (firstBadStock !== undefined) {
       setFocus(stockField(firstBadStock));
     }
   }
@@ -372,18 +374,18 @@ function ProductForm({ product, categories, onReload }: FormProps) {
       ) : null}
 
       {needsStock
-        ? variants.map((variant, index) => (
+        ? variants.map((variant) => (
             <FormField
               key={variant.id}
               id={`product-variant-stock-${variant.id}`}
-              name={stockField(index)}
+              name={stockField(variant.id)}
               label={t('products.form.variantStock', { name: variant.name })}
-              error={message(errors.variantStock?.[index])}
+              error={message(errors.variantStock?.[variant.id])}
             >
               {(control) => (
                 <input
                   {...control}
-                  {...register(stockField(index))}
+                  {...register(stockField(variant.id))}
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"

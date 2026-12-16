@@ -25,7 +25,8 @@ const FULFILMENT = ['InStock', 'MadeToOrder'] as const satisfies readonly AdminF
 /**
  * The product form (decision 0040). The API checks the same rules again and is the real judge; this shows the problem next to
  * the field without a round trip. `stockVariantIds` are the variants of a made-to-order product: when it becomes in-stock, the
- * stock of each of them must be given, in the same order as the `variantStock` fields. Empty for a new or in-stock product.
+ * stock of each of them must be given in `variantStock`, by the id of the variant, so a value stays with its variant when the
+ * variants are moved. Empty for a new or in-stock product.
  */
 export function productSchema(stockVariantIds: readonly string[]) {
   return z
@@ -47,7 +48,7 @@ export function productSchema(stockVariantIds: readonly string[]) {
       description: z.string(),
       fulfilmentType: z.enum(FULFILMENT),
       leadTimeDays: z.string(),
-      variantStock: z.array(z.string()),
+      variantStock: z.record(z.string(), z.string()),
       seoTitle: z.string().max(SEO_TITLE_MAX_LENGTH, key('products.error.seoTitleTooLong')),
       seoDescription: z
         .string()
@@ -64,11 +65,11 @@ export function productSchema(stockVariantIds: readonly string[]) {
           });
         }
       } else {
-        stockVariantIds.forEach((_, index) => {
-          if (parseWholeNumber(values.variantStock[index] ?? '') === null) {
+        stockVariantIds.forEach((id) => {
+          if (parseWholeNumber(values.variantStock[id] ?? '') === null) {
             context.addIssue({
               code: 'custom',
-              path: ['variantStock', index],
+              path: ['variantStock', id],
               message: key('products.error.variantStockInvalid'),
             });
           }
@@ -78,8 +79,8 @@ export function productSchema(stockVariantIds: readonly string[]) {
     .transform((values): ProductInput => {
       const stock: Record<string, number> = {};
       if (values.fulfilmentType === 'InStock') {
-        stockVariantIds.forEach((id, index) => {
-          const quantity = parseWholeNumber(values.variantStock[index] ?? '');
+        stockVariantIds.forEach((id) => {
+          const quantity = parseWholeNumber(values.variantStock[id] ?? '');
           if (quantity !== null) {
             stock[id] = quantity;
           }

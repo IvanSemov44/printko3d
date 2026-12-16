@@ -711,6 +711,42 @@ describe('Product form', () => {
       });
     });
 
+    it('keeps the stock with its variant when the variants are moved before the product is saved', async () => {
+      const api = fakeApi(
+        [
+          product('alpha', {
+            name: 'Алфа',
+            fulfilmentType: 'MadeToOrder',
+            leadTimeDays: 7,
+            variants: [
+              variant('a1', { name: 'Син', stockQuantity: null }),
+              variant('a2', { name: 'Червен', stockQuantity: null, sortOrder: 1 }),
+            ],
+          }),
+        ],
+        CATEGORY_LIST,
+      );
+      renderAt('/products/alpha');
+      await screen.findByDisplayValue('Алфа');
+
+      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
+      type('Наличност на „Син“', '5');
+      type('Наличност на „Червен“', '10');
+      fireEvent.click(screen.getByRole('button', { name: 'Премести „Червен“ нагоре' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Премести „Червен“ нагоре' })).toBeDisabled();
+      });
+
+      expect(screen.getByLabelText('Наличност на „Син“')).toHaveValue('5');
+      expect(screen.getByLabelText('Наличност на „Червен“')).toHaveValue('10');
+      click('Запази');
+
+      await waitFor(() => {
+        expect(api.writes()).toHaveLength(2);
+      });
+      expect(api.writes()[1]?.body).toMatchObject({ variantStock: { a1: 5, a2: 10 } });
+    });
+
     it('moves the focus to the lead time before a wrong field lower in the form, although the lead time appeared later', async () => {
       const api = fakeApi([], CATEGORY_LIST);
       renderAt('/products/new');
