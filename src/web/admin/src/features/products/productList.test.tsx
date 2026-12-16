@@ -143,6 +143,36 @@ describe('Product list', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('page=2');
   });
 
+  it('goes back to the first page when a filter changes', async () => {
+    const api = fakeApi(
+      Array.from({ length: 45 }, (_, index) =>
+        product(`p${String(index).padStart(2, '0')}`, {
+          name: `Продукт ${String(index).padStart(2, '0')}`,
+          status: 'Draft',
+        }),
+      ),
+      CATEGORY_LIST,
+    );
+    renderAt('/products?page=2');
+    expect(await screen.findByText('Страница 2 от 3')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Състояние'), { target: { value: 'Draft' } });
+
+    expect(await screen.findByText('Страница 1 от 3')).toBeInTheDocument();
+    expect(api.gets(PRODUCTS).at(-1)?.url).toBe(`${PRODUCTS}?status=Draft&page=1&pageSize=20`);
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/products\?status=Draft$/);
+  });
+
+  it('cuts a search in the address to 100 characters', async () => {
+    const api = fakeApi([product('alpha', { name: 'Алфа' })], CATEGORY_LIST);
+    renderAt(`/products?search=${'я'.repeat(120)}`);
+
+    expect(await screen.findByText('Няма продукти по тези филтри.')).toBeInTheDocument();
+    const sent = new URL(api.gets(PRODUCTS)[0]?.url ?? '', 'http://localhost');
+    expect(sent.searchParams.get('search')).toBe('я'.repeat(100));
+    expect(screen.getByLabelText('Търсене по име')).toHaveValue('я'.repeat(100));
+  });
+
   it('ignores a page in the address that is not a number', async () => {
     const api = fakeApi([product('alpha', { name: 'Алфа' })], CATEGORY_LIST);
     renderAt('/products?page=abc&status=Deleted');
