@@ -15,6 +15,13 @@
 - **Как:** Един тип на файл в `Requests/`, с атрибутите за валидация върху параметрите.
 - **Образец:** `Requests/UpdateCategoryRequest.cs`. Правило 4 в [0017](../decisions/0017-api-structure-and-style.md).
 
+### 1a. Няколко request типа в един файл (D90)
+
+- **Как се познава:** файл в `Requests/` с име в множествено число (`CustomerRequests.cs`) или с повече от един `record`. Станало е в задачи 27 и 30.
+- **Защо:** Типът не се намира по името на файла, а следващият просто добавя още един в същия файл. До задача 39 правилото не се проверяваше от машината.
+- **Как:** Един тип на файл, файлът е с името на типа. `ApiStructureTests` го проверява от задача 39b.
+- **Образец:** `Requests/UpdateCategoryRequest.cs`. Правило 4 в [0017](../decisions/0017-api-structure-and-style.md).
+
 ### 2. `ProblemDetails` на ръка (D6)
 
 - **Как се познава:** `new ProblemDetails` или `Results.Problem(` извън `Errors/`.
@@ -174,6 +181,13 @@
 - **Защо:** На Windows и macOS файловата система не ги различава: единият презаписва другия или git показва фантомна промяна.
 - **Как:** Различно име, не различна главна буква (например `CartNoticeBar.test.tsx` за компонента).
 - **Образец:** `cart/cartNotices.test.ts` и `cart/CartNoticeBar.test.tsx`.
+
+### 24b. Нов тест с `fireEvent` или `querySelector` (D28, D42)
+
+- **Как се познава:** `fireEvent.click`/`fireEvent.change` или `container.querySelector(...)` в нов или пренаписан тест. Станало е в задачи 34b и 35d (11 нови `fireEvent`), въпреки че правилото е новите тестове да са с `userEvent`: образецът наоколо беше стар тест.
+- **Защо:** `fireEvent` праща едно събитие, а не това, което прави човек (фокус, натискане, пускане), затова тестът минава там, където истинският клик не би минал. Търсенето по CSS клас се чупи при смяна на вида и не проверява достъпността.
+- **Как:** `const user = userEvent.setup()` и `await user.click(...)`/`user.type(...)`; търсене по роля и етикет. `querySelector` остава само където няма роля (`<head>`, проверка, че почистен HTML няма таг), с коментар. От задача 39a броят се пази с таван в тест.
+- **Образец:** `storefront/src/features/account/SignInPages.test.tsx`. [test-writing-rules.md](test-writing-rules.md), TW9, TW10.
 
 ## Документи и процес
 
