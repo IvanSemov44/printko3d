@@ -19,10 +19,6 @@ public sealed partial class ApiStructureTests
 
     private static readonly Assembly ApiAssembly = typeof(Program).Assembly;
 
-    // Rule 6: a DELETE answers 204. The image delete of the admin panel answers 200 with the product, because the panel
-    // needs the new version of the row (decision 0016). It is the one known exception (debt D60).
-    private static readonly HashSet<string> DeleteReturningTheNewState = ["AdminProductImagesController.Delete"];
-
     [Fact]
     public void Rule1_ProgramCs_OnlyRunsACommandAndTheSetup()
     {
@@ -92,23 +88,13 @@ public sealed partial class ApiStructureTests
             .Select(a => $"{a.Name} (PUT) declares {string.Join(", ", a.SuccessCodes)}; a PUT answers 200 with the new state")
             .ToList();
         var deletes = actions
-            .Where(a => a.Verb == "DELETE" && !DeleteReturningTheNewState.Contains(a.Name))
+            .Where(a => a.Verb == "DELETE")
             .Where(a => !a.SuccessCodes.SetEquals([StatusCodes.Status204NoContent]))
             .Select(a => $"{a.Name} (DELETE) declares {string.Join(", ", a.SuccessCodes)}; a DELETE answers 204")
             .ToList();
 
         Assert.Empty(puts);
         Assert.Empty(deletes);
-    }
-
-    [Fact]
-    public void Rule6_TheKnownDeleteException_IsStillThere()
-    {
-        // When the exception is paid (the delete answers 204), this test fails and the entry above must go with it.
-        var known = Actions().Where(a => DeleteReturningTheNewState.Contains(a.Name)).ToList();
-
-        Assert.Equal(DeleteReturningTheNewState.Count, known.Count);
-        Assert.All(known, a => Assert.Contains(StatusCodes.Status200OK, a.SuccessCodes));
     }
 
     [Fact]

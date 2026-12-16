@@ -192,12 +192,17 @@ export function useMoveImage(productId: string) {
   });
 }
 
+/**
+ * The API answers 204 without the product, so after a delete the product is read again with a GET: its images and
+ * its version come from that answer. The lists go too, because they show the primary image.
+ */
 export function useDeleteImage(productId: string) {
-  const remember = useRememberProduct();
+  const queryClient = useQueryClient();
   const forget = useForgetProduct();
   return useMutation({
     mutationFn: (imageId: string) => deleteProductImage(productId, imageId),
-    onSuccess: remember,
+    onSuccess: () =>
+      Promise.all([forget(productId), queryClient.invalidateQueries({ queryKey: LIST_KEY })]),
     onError: () => forget(productId),
   });
 }

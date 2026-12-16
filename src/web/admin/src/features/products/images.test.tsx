@@ -209,7 +209,10 @@ function fakeApi(initial: AdminImage[], options: { imageBaseUrl?: string | null 
         rest[0].isPrimary = true;
       }
       renumber(rest);
-      return json(server.product);
+      // A new version, so a test can tell whether the panel took the product from a GET after the delete.
+      server.product.version += 1;
+      // Rule 6 of decision 0017: a DELETE answers 204 with no body.
+      return Promise.resolve(new Response(null, { status: 204 }));
     }
     return json({}, 404);
   });
@@ -551,6 +554,40 @@ describe('Images section: delete', () => {
     const [first] = within(list()).getAllByRole('listitem');
     if (first === undefined) throw new Error('The list has no items');
     expect(within(first).getByText('Основна')).toBeInTheDocument();
+  });
+
+  it('reads the product again after a delete and saves the next change with its new version', async () => {
+    const api = fakeApi(threeImages());
+    await openSection();
+
+    fireEvent.click(button('Изтрий снимка „Отзад“'));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Изтриване на снимка' })).getByRole('button', {
+        name: 'Изтрий',
+      }),
+    );
+    await waitFor(() => {
+      expect(altTexts()).toEqual(['Отпред', 'Отстрани']);
+    });
+    const deleteAt = api.server.calls.findIndex((call) => call.method === 'DELETE');
+    expect(
+      api.server.calls
+        .slice(deleteAt + 1)
+        .some((call) => call.method === 'GET' && call.url === BASE),
+    ).toBe(true);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Име'), { target: { value: 'Ново име' } });
+    fireEvent.click(button('Запази'));
+
+    await waitFor(() => {
+      expect(
+        api.server.calls.find((call) => call.method === 'PUT' && call.url === BASE)?.body,
+      ).toMatchObject({
+        name: 'Ново име',
+        version: 2,
+      });
+    });
   });
 
   it('does not warn about a primary image when an ordinary one is deleted', async () => {
