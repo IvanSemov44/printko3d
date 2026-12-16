@@ -1,5 +1,5 @@
 import type { FieldErrors, UseFormClearErrors, UseFormRegister } from 'react-hook-form';
-import { FormField } from '../../components/FormField';
+import { FormField } from '@storefront/shared';
 import { formMessages } from '../../i18n';
 import { useT } from '../store-settings/useStoreSettings';
 import type { CheckoutValues } from './checkoutValidation';

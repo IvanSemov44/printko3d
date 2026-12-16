@@ -1,9 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ApiError, type AdminCategory } from '@storefront/shared';
+import { ApiError, FormField, type AdminCategory } from '@storefront/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
-import { FormField } from '../../components/FormField';
 import { formMessages, t, type MessageKey } from '../../i18n';
 import { categorySchema, DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH } from './categoryValidation';
 import { SLUG_MAX_LENGTH, slugFromName } from './slug';

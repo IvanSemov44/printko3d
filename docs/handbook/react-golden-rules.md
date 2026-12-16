@@ -69,7 +69,7 @@ export function FormField({
 }
 ```
 
-**Образец:** `admin/src/components/FormField.tsx`. **Днес:** Да (няма `React.FC`).
+**Образец:** `shared/src/FormField.tsx`. **Днес:** Да (няма `React.FC`).
 
 ### RC3. Логиката е в hook, разметката е в компонента
 

@@ -1,7 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ApiError } from '@storefront/shared';
+import { ApiError, FormField } from '@storefront/shared';
 import { useForm } from 'react-hook-form';
-import { FormField } from '../../components/FormField';
 import { formMessages, t, type MessageKey } from '../../i18n';
 import { loginSchema } from './loginValidation';
 import { useLogin } from './useAdminSession';

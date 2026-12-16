@@ -1,8 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ApiError, IMAGE_ALT_MAX_LENGTH, type AdminProduct } from '@storefront/shared';
+import { ApiError, FormField, IMAGE_ALT_MAX_LENGTH, type AdminProduct } from '@storefront/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { FormField } from '../../components/FormField';
 import { formMessages, t, type MessageKey } from '../../i18n';
 import { imageUploadSchema } from './imageValidation';
 import { useUploadImage } from './useProducts';

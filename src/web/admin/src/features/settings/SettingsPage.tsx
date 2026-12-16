@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ApiError,
-  MIN_PRIMARY_COLOR_CONTRAST,
+  FormField,
   hasEnoughPrimaryColorContrast,
   isHexColor,
+  MIN_PRIMARY_COLOR_CONTRAST,
   primaryColorContrast,
   readableTextColor,
   type AdminStoreSettings,
@@ -12,7 +13,6 @@ import {
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { FormField } from '../../components/FormField';
 import { formMessages, t, type MessageKey } from '../../i18n';
 import {
   CURRENCIES,

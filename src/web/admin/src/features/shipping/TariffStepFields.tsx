@@ -1,5 +1,5 @@
 import type { FieldError, UseFormRegister } from 'react-hook-form';
-import { FormField } from '../../components/FormField';
+import { FormField } from '@storefront/shared';
 import { formMessages, t } from '../../i18n';
 import type { TariffFormValues } from './shippingValidation';
 
