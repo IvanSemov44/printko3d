@@ -1,10 +1,8 @@
-import { externalLinkAddress, prepareExternalLink, type Customer } from '@storefront/shared';
-import { useMutation } from '@tanstack/react-query';
+import type { Customer } from '@storefront/shared';
 import { useSearchParams } from 'react-router';
 import type { MessageKey } from '../../i18n';
 import { useT } from '../store-settings/useStoreSettings';
-import { navigateAway } from './navigateAway';
-import { useExternalProviders } from './useExternalProviders';
+import { useConnectProvider, useExternalProviders } from './useExternalProviders';
 
 /** The text for the `error` that the shop was sent back with after connecting a provider. */
 const LINK_ERRORS: Readonly<Record<string, MessageKey>> = {
@@ -21,12 +19,7 @@ export function ExternalConnections({ customer }: { customer: Customer }) {
   const [params] = useSearchParams();
   const linkedNow = params.get('linked');
   const error = params.get('error');
-  const connect = useMutation({
-    mutationFn: (provider: string) => prepareExternalLink(provider),
-    onSuccess: (_, provider) => {
-      navigateAway(externalLinkAddress(provider));
-    },
-  });
+  const connect = useConnectProvider();
 
   if (providers.length === 0) {
     return null;
