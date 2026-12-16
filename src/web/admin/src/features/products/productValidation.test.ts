@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseWholeNumber, validateProduct, type ProductFormValues } from './productValidation';
+import { formMessages, type MessageKey } from '../../i18n';
+import { parseWholeNumber, productSchema, type ProductFormValues } from './productValidation';
 
-const VALID: ProductFormValues = {
+type TextValues = Omit<ProductFormValues, 'variantStock'>;
+type ProductErrors = Partial<Record<keyof ProductFormValues, MessageKey>>;
+
+const VALID: TextValues = {
   categoryId: 'c1',
   name: 'Дракон',
   slug: 'drakon',
@@ -13,7 +17,18 @@ const VALID: ProductFormValues = {
   seoDescription: '',
 };
 
-function errorsFor(overrides: Partial<ProductFormValues>) {
+/** The errors of the schema as the form shows them: the text key of the first failed check of each field. */
+function validateProduct(values: TextValues): ProductErrors {
+  const result = productSchema([]).safeParse({ ...values, variantStock: {} });
+  const errors: ProductErrors = {};
+  for (const issue of result.error?.issues ?? []) {
+    const field = issue.path[0] as keyof ProductFormValues;
+    errors[field] ??= formMessages.read(issue);
+  }
+  return errors;
+}
+
+function errorsFor(overrides: Partial<TextValues>) {
   return validateProduct({ ...VALID, ...overrides });
 }
 
@@ -34,7 +49,7 @@ describe('parseWholeNumber', () => {
   );
 });
 
-describe('validateProduct', () => {
+describe('productSchema', () => {
   it('accepts a valid in-stock product', () => {
     expect(validateProduct(VALID)).toEqual({});
   });
@@ -116,5 +131,97 @@ describe('validateProduct', () => {
     const errors = errorsFor({ categoryId: '', name: '', slug: 'Bad slug' });
 
     expect(Object.keys(errors).sort()).toEqual(['categoryId', 'name', 'slug']);
+  });
+});
+
+describe('productSchema: the stock of the variants when a made-to-order product becomes in-stock', () => {
+  const ids = ['v-small', 'v-large'];
+
+  function stockIssues(
+    fulfilmentType: 'InStock' | 'MadeToOrder',
+    variantStock: Record<string, string>,
+  ) {
+    const result = productSchema(ids).safeParse({
+      ...VALID,
+      fulfilmentType,
+      leadTimeDays: '5',
+      variantStock,
+    });
+    return (result.error?.issues ?? []).map((issue) => [issue.path, formMessages.read(issue)]);
+  }
+
+  it('needs a whole number for every variant, each error on its own field', () => {
+    expect(stockIssues('InStock', { 'v-small': '', 'v-large': '1.5' })).toEqual([
+      [['variantStock', 'v-small'], 'products.error.variantStockInvalid'],
+      [['variantStock', 'v-large'], 'products.error.variantStockInvalid'],
+    ]);
+  });
+
+  it('sends the stock by the id of each variant', () => {
+    const result = productSchema(ids).parse({
+      ...VALID,
+      variantStock: { 'v-small': ' 3 ', 'v-large': '0' },
+    });
+
+    expect(result.variantStock).toEqual({ 'v-small': 3, 'v-large': 0 });
+  });
+
+  it('asks for no stock while the product stays made to order', () => {
+    expect(stockIssues('MadeToOrder', { 'v-small': '', 'v-large': '' })).toEqual([]);
+    expect(
+      productSchema(ids).parse({
+        ...VALID,
+        fulfilmentType: 'MadeToOrder',
+        leadTimeDays: '5',
+        variantStock: {},
+      }),
+    ).not.toHaveProperty('variantStock');
+  });
+
+  it('shows the stock errors together with the errors of the other fields', () => {
+    const result = productSchema(ids).safeParse({
+      ...VALID,
+      name: '',
+      variantStock: { 'v-small': '', 'v-large': '2' },
+    });
+
+    expect(result.error?.issues.map((issue) => issue.path[0])).toEqual(['name', 'variantStock']);
+  });
+});
+
+describe('productSchema: what is sent', () => {
+  it('sends the name without the outer spaces, empty SEO fields as null and no lead time for an in-stock product', () => {
+    expect(
+      productSchema([]).parse({
+        ...VALID,
+        name: ' Дракон ',
+        leadTimeDays: 'abc',
+        seoTitle: '  ',
+        seoDescription: '',
+        variantStock: {},
+      }),
+    ).toEqual({
+      categoryId: 'c1',
+      name: 'Дракон',
+      slug: 'drakon',
+      shortDescription: 'Кратко',
+      description: 'Дълго',
+      fulfilmentType: 'InStock',
+      leadTimeDays: null,
+      seoTitle: null,
+      seoDescription: null,
+    });
+  });
+
+  it('sends the lead time of a made-to-order product as a number, and SEO texts as they were typed', () => {
+    expect(
+      productSchema([]).parse({
+        ...VALID,
+        fulfilmentType: 'MadeToOrder',
+        leadTimeDays: ' 7 ',
+        seoTitle: ' Дракон ',
+        variantStock: {},
+      }),
+    ).toMatchObject({ leadTimeDays: 7, seoTitle: ' Дракон ' });
   });
 });

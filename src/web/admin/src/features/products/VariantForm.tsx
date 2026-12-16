@@ -1,37 +1,36 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ApiError,
   currencyFractionDigits,
-  focusField,
   formatMoneyInput,
-  useFormValues,
   type AdminProduct,
   type AdminVariant,
   type StoreMoneySettings,
 } from '@storefront/shared';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { FormField } from '../../components/FormField';
-import { t, type MessageKey } from '../../i18n';
+import { formMessages, t, type MessageKey } from '../../i18n';
 import { useAddVariant, useUpdateVariant } from './useProducts';
 import {
   ATTRIBUTE_NAME_MAX_LENGTH,
   SKU_MAX_LENGTH,
   VARIANT_NAME_MAX_LENGTH,
   formatAttributes,
-  validateVariant,
-  type VariantFormErrors,
+  variantSchema,
 } from './variantValidation';
 
-const FIELD_ORDER = [
-  'sku',
-  'name',
-  'price',
-  'compareAtPrice',
-  'weightGrams',
-  'stockQuantity',
-  'attributes',
-] as const;
+const { read, showServerFieldError } = formMessages;
 
-function message(key: MessageKey | undefined): string | undefined {
+/** The errors of the server that belong next to a field. */
+const SERVER_FIELD_ERRORS = {
+  'variant.sku_taken': { status: 409, field: 'sku', message: 'variants.error.skuTaken' },
+} as const;
+
+/** The translated message of a field, or undefined when the field has no error. */
+function message(error: { readonly message?: string } | undefined): string | undefined {
+  const key = read(error);
   return key === undefined ? undefined : t(key);
 }
 
@@ -52,77 +51,65 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
   const save = variant ? update : add;
   const fractionDigits = currencyFractionDigits(money.currency, money.locale);
   const isInStock = product.fulfilmentType === 'InStock';
-  const form = useRef<HTMLFormElement>(null);
 
-  const { values, setValue } = useFormValues({
-    sku: variant?.sku ?? '',
-    name: variant?.name ?? '',
-    price: variant ? formatMoneyInput(variant.price, fractionDigits) : '',
-    compareAtPrice:
-      variant?.compareAtPrice != null
-        ? formatMoneyInput(variant.compareAtPrice, fractionDigits)
-        : '',
-    weightGrams: String(variant?.weightGrams ?? 0),
-    stockQuantity: variant?.stockQuantity == null ? '' : String(variant.stockQuantity),
-    attributes: variant ? formatAttributes(variant.attributes) : '',
+  // The error of the field stays until the next try, as the administrator types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    setError,
+    setFocus,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(
+      variantSchema({ fulfilmentType: product.fulfilmentType, fractionDigits }),
+    ),
+    defaultValues: {
+      sku: variant?.sku ?? '',
+      name: variant?.name ?? '',
+      price: variant ? formatMoneyInput(variant.price, fractionDigits) : '',
+      compareAtPrice:
+        variant?.compareAtPrice != null
+          ? formatMoneyInput(variant.compareAtPrice, fractionDigits)
+          : '',
+      weightGrams: String(variant?.weightGrams ?? 0),
+      stockQuantity: variant?.stockQuantity == null ? '' : String(variant.stockQuantity),
+      attributes: variant ? formatAttributes(variant.attributes) : '',
+    },
+    reValidateMode: 'onSubmit',
   });
-  const [errors, setErrors] = useState<VariantFormErrors>({});
   const [formError, setFormError] = useState<MessageKey | null>(null);
 
   // The form opens with the focus on its first field.
   useEffect(() => {
-    if (form.current) {
-      focusField(form.current, 'sku');
-    }
-  }, []);
+    setFocus('sku');
+  }, [setFocus]);
 
-  function handleError(error: Error, element: HTMLFormElement) {
-    if (error instanceof ApiError && error.status === 409 && error.code === 'variant.sku_taken') {
-      setErrors({ sku: 'variants.error.skuTaken' });
-      focusField(element, 'sku');
-    } else if (error instanceof ApiError && error.status === 400) {
+  function handleError(error: Error) {
+    if (showServerFieldError(error, setError, SERVER_FIELD_ERRORS)) {
+      return;
+    }
+    if (error instanceof ApiError && error.status === 400) {
       setFormError('variants.error.rejected');
     } else {
       setFormError('variants.error.saveFailed');
     }
   }
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const element = event.currentTarget;
-    setFormError(null);
-
-    const result = validateVariant(values, {
-      fulfilmentType: product.fulfilmentType,
-      fractionDigits,
-    });
-    if (!result.ok) {
-      setErrors(result.errors);
-      const firstInvalid = FIELD_ORDER.find((field) => result.errors[field] !== undefined);
-      if (firstInvalid) {
-        focusField(element, firstInvalid);
-      }
-      return;
-    }
-    setErrors({});
-
-    const callbacks = {
-      onSuccess: onDone,
-      onError: (error: Error) => {
-        handleError(error, element);
-      },
-    };
+  const submit = handleSubmit((input) => {
+    const callbacks = { onSuccess: onDone, onError: handleError };
     if (variant) {
-      update.mutate({ variantId: variant.id, input: result.input }, callbacks);
+      update.mutate({ variantId: variant.id, input }, callbacks);
     } else {
-      add.mutate({ input: result.input, sortOrder: nextSortOrder }, callbacks);
+      add.mutate({ input, sortOrder: nextSortOrder }, callbacks);
     }
-  }
+  });
 
   return (
     <form
-      ref={form}
-      onSubmit={handleSubmit}
+      onSubmit={(event) => {
+        setFormError(null);
+        void submit(event);
+      }}
       noValidate
       aria-labelledby="variant-form-title"
       className="section"
@@ -147,15 +134,12 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
         {(control) => (
           <input
             {...control}
+            {...register('sku')}
             type="text"
             autoComplete="off"
             autoCapitalize="characters"
             spellCheck={false}
-            value={values.sku}
             maxLength={SKU_MAX_LENGTH + 20}
-            onChange={(event) => {
-              setValue('sku', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -169,13 +153,10 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
         {(control) => (
           <input
             {...control}
+            {...register('name')}
             type="text"
             autoComplete="off"
-            value={values.name}
             maxLength={VARIANT_NAME_MAX_LENGTH + 50}
-            onChange={(event) => {
-              setValue('name', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -190,13 +171,10 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
         {(control) => (
           <input
             {...control}
+            {...register('price')}
             type="text"
             inputMode="decimal"
             autoComplete="off"
-            value={values.price}
-            onChange={(event) => {
-              setValue('price', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -211,13 +189,10 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
         {(control) => (
           <input
             {...control}
+            {...register('compareAtPrice')}
             type="text"
             inputMode="decimal"
             autoComplete="off"
-            value={values.compareAtPrice}
-            onChange={(event) => {
-              setValue('compareAtPrice', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -231,13 +206,10 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
         {(control) => (
           <input
             {...control}
+            {...register('weightGrams')}
             type="text"
             inputMode="numeric"
             autoComplete="off"
-            value={values.weightGrams}
-            onChange={(event) => {
-              setValue('weightGrams', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -252,13 +224,10 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
           {(control) => (
             <input
               {...control}
+              {...register('stockQuantity')}
               type="text"
               inputMode="numeric"
               autoComplete="off"
-              value={values.stockQuantity}
-              onChange={(event) => {
-                setValue('stockQuantity', event.target.value);
-              }}
             />
           )}
         </FormField>
@@ -274,13 +243,10 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
         {(control) => (
           <textarea
             {...control}
+            {...register('attributes')}
             rows={4}
             spellCheck={false}
-            value={values.attributes}
             maxLength={10 * (ATTRIBUTE_NAME_MAX_LENGTH + 120)}
-            onChange={(event) => {
-              setValue('attributes', event.target.value);
-            }}
           />
         )}
       </FormField>

@@ -1,16 +1,18 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ApiError,
   IMAGE_ALT_MAX_LENGTH,
-  focusField,
-  useFormValues,
   type AdminImage,
   type AdminProduct,
 } from '@storefront/shared';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { useEffect, useState } from 'react';
+import { useForm } from 'react-hook-form';
 import { FormField } from '../../components/FormField';
-import { t, type MessageKey } from '../../i18n';
-import { validateAltText } from './imageValidation';
+import { formMessages, t, type MessageKey } from '../../i18n';
+import { imageEditSchema } from './imageValidation';
 import { useUpdateImage } from './useProducts';
+
+const { read } = formMessages;
 
 export interface ImageEditFormProps {
   product: AdminProduct;
@@ -21,35 +23,27 @@ export interface ImageEditFormProps {
 /** Changes the alt text of an image and the variant it shows. */
 export function ImageEditForm({ product, image, onDone }: ImageEditFormProps) {
   const update = useUpdateImage(product.id);
-  const form = useRef<HTMLFormElement>(null);
-  const { values, setValue } = useFormValues({
-    altText: image.altText,
-    variantId: image.variantId ?? '',
+  // The error of the field stays until the next try, as the administrator types (decision 0040).
+  const {
+    register,
+    handleSubmit,
+    setFocus,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(imageEditSchema),
+    defaultValues: { altText: image.altText, variantId: image.variantId ?? '' },
+    reValidateMode: 'onSubmit',
   });
-  const [altError, setAltError] = useState<MessageKey | undefined>(undefined);
   const [formError, setFormError] = useState<MessageKey | null>(null);
 
   // The form opens with the focus on its first field.
   useEffect(() => {
-    if (form.current) {
-      focusField(form.current, 'altText');
-    }
-  }, []);
+    setFocus('altText');
+  }, [setFocus]);
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const element = event.currentTarget;
-    setFormError(null);
-
-    const error = validateAltText(values.altText);
-    setAltError(error);
-    if (error) {
-      focusField(element, 'altText');
-      return;
-    }
-
+  const submit = handleSubmit((input) => {
     update.mutate(
-      { imageId: image.id, altText: values.altText.trim(), variantId: values.variantId || null },
+      { imageId: image.id, ...input },
       {
         onSuccess: onDone,
         onError: (failure) => {
@@ -61,12 +55,16 @@ export function ImageEditForm({ product, image, onDone }: ImageEditFormProps) {
         },
       },
     );
-  }
+  });
+
+  const altError = read(errors.altText);
 
   return (
     <form
-      ref={form}
-      onSubmit={handleSubmit}
+      onSubmit={(event) => {
+        setFormError(null);
+        void submit(event);
+      }}
       noValidate
       aria-labelledby="image-edit-title"
       className="section"
@@ -89,13 +87,10 @@ export function ImageEditForm({ product, image, onDone }: ImageEditFormProps) {
         {(control) => (
           <input
             {...control}
+            {...register('altText')}
             type="text"
             autoComplete="off"
-            value={values.altText}
             maxLength={IMAGE_ALT_MAX_LENGTH + 100}
-            onChange={(event) => {
-              setValue('altText', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -103,13 +98,7 @@ export function ImageEditForm({ product, image, onDone }: ImageEditFormProps) {
       {product.variants.length > 0 ? (
         <FormField id="image-edit-variant" name="variantId" label={t('images.upload.variant')}>
           {(control) => (
-            <select
-              {...control}
-              value={values.variantId}
-              onChange={(event) => {
-                setValue('variantId', event.target.value);
-              }}
-            >
+            <select {...control} {...register('variantId')}>
               <option value="">{t('images.wholeProduct')}</option>
               {product.variants.map((variant) => (
                 <option key={variant.id} value={variant.id}>

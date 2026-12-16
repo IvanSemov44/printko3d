@@ -1,26 +1,15 @@
 import { parseMoneyInput, type AdminFulfilmentType, type VariantInput } from '@storefront/shared';
-import type { MessageKey } from '../../i18n';
+import { z } from 'zod';
+import { formMessages } from '../../i18n';
 import { parseWholeNumber } from './productValidation';
+
+const { key } = formMessages;
 
 export const SKU_MAX_LENGTH = 100;
 export const VARIANT_NAME_MAX_LENGTH = 200;
 export const MAX_ATTRIBUTES = 10;
 export const ATTRIBUTE_NAME_MAX_LENGTH = 50;
 export const ATTRIBUTE_VALUE_MAX_LENGTH = 100;
-
-export interface VariantFormValues {
-  sku: string;
-  name: string;
-  /** In the main unit, as typed: "12.50". */
-  price: string;
-  compareAtPrice: string;
-  weightGrams: string;
-  stockQuantity: string;
-  /** One attribute on a line, as name=value. */
-  attributes: string;
-}
-
-export type VariantFormErrors = Partial<Record<keyof VariantFormValues, MessageKey>>;
 
 export interface VariantContext {
   fulfilmentType: AdminFulfilmentType;
@@ -63,76 +52,80 @@ export function formatAttributes(attributes: Readonly<Record<string, string>>): 
     .join('\n');
 }
 
-export type VariantValidation =
-  { ok: true; input: VariantInput } | { ok: false; errors: VariantFormErrors };
-
 /**
- * Checks the variant form and, when it is right, turns it into what the API takes: prices in the smallest unit,
- * whole numbers for weight and stock. The API checks the same rules again and is the real judge.
+ * The variant form (decision 0040). When it is right, it is turned into what the API takes: prices in the smallest unit (F21),
+ * whole numbers for weight and stock, the SKU and the name without the outer spaces. The API checks the same rules again and is
+ * the real judge.
  */
-export function validateVariant(
-  values: VariantFormValues,
-  context: VariantContext,
-): VariantValidation {
-  const errors: VariantFormErrors = {};
-
-  const sku = values.sku.trim();
-  if (sku === '') {
-    errors.sku = 'variants.error.skuRequired';
-  } else if (sku.length > SKU_MAX_LENGTH) {
-    errors.sku = 'variants.error.skuTooLong';
-  }
-
-  const name = values.name.trim();
-  if (name === '') {
-    errors.name = 'variants.error.nameRequired';
-  } else if (name.length > VARIANT_NAME_MAX_LENGTH) {
-    errors.name = 'variants.error.nameTooLong';
-  }
-
-  const price = parseMoneyInput(values.price, context.fractionDigits);
-  if (price === null) {
-    errors.price = 'variants.error.priceInvalid';
-  }
-
-  let compareAtPrice: number | null = null;
-  if (values.compareAtPrice.trim() !== '') {
-    compareAtPrice = parseMoneyInput(values.compareAtPrice, context.fractionDigits);
-    if (compareAtPrice === null) {
-      errors.compareAtPrice = 'variants.error.compareAtInvalid';
-    } else if (price !== null && compareAtPrice < price) {
-      errors.compareAtPrice = 'variants.error.compareAtBelowPrice';
-    }
-  }
-
-  const weightGrams = parseWholeNumber(values.weightGrams);
-  if (weightGrams === null) {
-    errors.weightGrams = 'variants.error.weightInvalid';
-  }
-
-  let stockQuantity: number | null = null;
-  if (context.fulfilmentType === 'InStock') {
-    stockQuantity = parseWholeNumber(values.stockQuantity);
-    if (stockQuantity === null) {
-      errors.stockQuantity = 'variants.error.stockRequired';
-    }
-  }
-
-  const attributes = parseAttributes(values.attributes);
-  if (attributes === null) {
-    errors.attributes = 'variants.error.attributesInvalid';
-  }
-
-  if (
-    Object.keys(errors).length > 0 ||
-    price === null ||
-    weightGrams === null ||
-    attributes === null
-  ) {
-    return { ok: false, errors };
-  }
-  return {
-    ok: true,
-    input: { sku, name, price, compareAtPrice, stockQuantity, weightGrams, attributes },
-  };
+export function variantSchema(context: VariantContext) {
+  const money = (text: string) => parseMoneyInput(text, context.fractionDigits);
+  const isInStock = context.fulfilmentType === 'InStock';
+  return z
+    .object({
+      sku: z
+        .string()
+        .trim()
+        .min(1, key('variants.error.skuRequired'))
+        .max(SKU_MAX_LENGTH, key('variants.error.skuTooLong')),
+      name: z
+        .string()
+        .trim()
+        .min(1, key('variants.error.nameRequired'))
+        .max(VARIANT_NAME_MAX_LENGTH, key('variants.error.nameTooLong')),
+      price: z.string().refine((text) => money(text) !== null, key('variants.error.priceInvalid')),
+      compareAtPrice: z
+        .string()
+        .refine(
+          (text) => text.trim() === '' || money(text) !== null,
+          key('variants.error.compareAtInvalid'),
+        ),
+      weightGrams: z
+        .string()
+        .refine((text) => parseWholeNumber(text) !== null, key('variants.error.weightInvalid')),
+      stockQuantity: z
+        .string()
+        .refine(
+          (text) => !isInStock || parseWholeNumber(text) !== null,
+          key('variants.error.stockRequired'),
+        ),
+      attributes: z
+        .string()
+        .refine((text) => parseAttributes(text) !== null, key('variants.error.attributesInvalid')),
+    })
+    .superRefine((values, issues) => {
+      const price = money(values.price);
+      const compareAtPrice =
+        values.compareAtPrice.trim() === '' ? null : money(values.compareAtPrice);
+      if (price !== null && compareAtPrice !== null && compareAtPrice < price) {
+        issues.addIssue({
+          code: 'custom',
+          path: ['compareAtPrice'],
+          message: key('variants.error.compareAtBelowPrice'),
+        });
+      }
+    })
+    .transform((values, issues): VariantInput => {
+      const price = money(values.price);
+      const weightGrams = parseWholeNumber(values.weightGrams);
+      const attributes = parseAttributes(values.attributes);
+      // The checks above have refused these already; this only tells the types. The issue still names its field, so if a
+      // later change makes it reachable, the form shows it there instead of refusing to save without a word.
+      if (price === null || weightGrams === null || attributes === null) {
+        issues.addIssue({
+          code: 'custom',
+          path: [price === null ? 'price' : weightGrams === null ? 'weightGrams' : 'attributes'],
+          message: key('form.error.invalid'),
+        });
+        return z.NEVER;
+      }
+      return {
+        sku: values.sku,
+        name: values.name,
+        price,
+        compareAtPrice: values.compareAtPrice.trim() === '' ? null : money(values.compareAtPrice),
+        stockQuantity: isInStock ? parseWholeNumber(values.stockQuantity) : null,
+        weightGrams,
+        attributes,
+      };
+    });
 }

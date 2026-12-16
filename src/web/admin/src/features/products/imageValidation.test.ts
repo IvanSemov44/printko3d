@@ -1,5 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { validateAltText, validateImageFile, validateImageUpload } from './imageValidation';
+import type { z } from 'zod';
+import { formMessages, type MessageKey } from '../../i18n';
+import { imageEditSchema, imageUploadSchema, validateImageFile } from './imageValidation';
+
+type ImageErrors = Partial<Record<'file' | 'altText', MessageKey>>;
+
+/** The errors of a schema as the form shows them: the text key of the first failed check of each field. */
+function errorsOf(schema: z.ZodType, values: unknown): ImageErrors {
+  const errors: ImageErrors = {};
+  for (const issue of schema.safeParse(values).error?.issues ?? []) {
+    const field = issue.path[0] as keyof ImageErrors;
+    errors[field] ??= formMessages.read(issue);
+  }
+  return errors;
+}
+
+function validateAltText(altText: string): MessageKey | undefined {
+  return errorsOf(imageEditSchema, { altText, variantId: '' }).altText;
+}
+
+function validateImageUpload(chosen: File | null, altText: string): ImageErrors {
+  return errorsOf(imageUploadSchema, { file: chosen ?? undefined, altText, variantId: '' });
+}
 
 const MAX = 5 * 1024 * 1024;
 
@@ -38,7 +60,7 @@ describe('validateImageFile', () => {
   });
 });
 
-describe('validateAltText', () => {
+describe('imageEditSchema: the alt text', () => {
   it('wants text that is not only spaces', () => {
     expect(validateAltText('')).toBe('images.error.altRequired');
     expect(validateAltText('   ')).toBe('images.error.altRequired');
@@ -50,7 +72,7 @@ describe('validateAltText', () => {
   });
 });
 
-describe('validateImageUpload', () => {
+describe('imageUploadSchema', () => {
   it('reports both fields at once', () => {
     expect(validateImageUpload(null, '')).toEqual({
       file: 'images.error.fileRequired',
@@ -60,5 +82,24 @@ describe('validateImageUpload', () => {
 
   it('is empty for a good file and text', () => {
     expect(validateImageUpload(file(10, 'image/png'), 'Дракон')).toEqual({});
+  });
+});
+
+describe('what the image schemas send', () => {
+  it('sends the file, the alt text without the outer spaces and no variant for the whole product', () => {
+    const chosen = file(10, 'image/png');
+
+    expect(imageUploadSchema.parse({ file: chosen, altText: ' Дракон ', variantId: '' })).toEqual({
+      file: chosen,
+      altText: 'Дракон',
+      variantId: null,
+    });
+  });
+
+  it('sends the chosen variant', () => {
+    expect(imageEditSchema.parse({ altText: 'Дракон', variantId: 'v1' })).toEqual({
+      altText: 'Дракон',
+      variantId: 'v1',
+    });
   });
 });

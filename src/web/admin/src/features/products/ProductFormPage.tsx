@@ -1,16 +1,11 @@
-import {
-  ApiError,
-  focusField,
-  useFormValues,
-  type AdminCategory,
-  type AdminProduct,
-  type ProductInput,
-} from '@storefront/shared';
-import { useState, type SubmitEvent } from 'react';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { ApiError, type AdminCategory, type AdminProduct } from '@storefront/shared';
+import { useState } from 'react';
+import { useForm, useWatch, type FieldErrors } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
 import { FormField } from '../../components/FormField';
 import { StatusBadge } from '../../components/StatusBadge';
-import { t, type MessageKey } from '../../i18n';
+import { formMessages, t, type MessageKey } from '../../i18n';
 import { buildCategoryTree } from '../categories/categoryTree';
 import { SLUG_MAX_LENGTH, slugFromName } from '../categories/slug';
 import { useAdminCategories } from '../categories/useCategories';
@@ -22,15 +17,17 @@ import {
   SEO_DESCRIPTION_MAX_LENGTH,
   SEO_TITLE_MAX_LENGTH,
   SHORT_DESCRIPTION_MAX_LENGTH,
-  parseWholeNumber,
-  validateProduct,
-  type ProductFormErrors,
+  productSchema,
+  type ProductFormValues,
 } from './productValidation';
 import { useStoreMoney } from '../../components/useStoreMoney';
 import { useAdminProduct, useCreateProduct, useUpdateProduct } from './useProducts';
 import { VariantsSection } from './VariantsSection';
 
-const FIELD_ORDER = [
+const { read, showServerFieldError } = formMessages;
+
+/** The fields above the stock of the variants, in the order of the form (F19). */
+const FIELDS_BEFORE_STOCK = [
   'categoryId',
   'name',
   'slug',
@@ -38,11 +35,33 @@ const FIELD_ORDER = [
   'description',
   'fulfilmentType',
   'leadTimeDays',
-  'seoTitle',
-  'seoDescription',
 ] as const;
 
-function message(key: MessageKey | undefined): string | undefined {
+/** The fields below the stock of the variants, in the order of the form. */
+const FIELDS_AFTER_STOCK = ['seoTitle', 'seoDescription'] as const;
+
+/** The errors of the server that belong next to a field. */
+const SERVER_FIELD_ERRORS = {
+  'product.slug_taken': { status: 409, field: 'slug', message: 'products.error.slugTaken' },
+  'product.category_not_found': {
+    status: 404,
+    field: 'categoryId',
+    message: 'products.error.categoryNotFound',
+  },
+} as const;
+
+/**
+ * The field of the stock of a variant, by its id and not by its place, so a typed value stays with its variant when the variants
+ * are moved. The default values start `variantStock` as an object with every id, so react-hook-form writes into it; without
+ * that object it would make an array for an id that looks like a number (a test covers it).
+ */
+function stockField(variantId: string) {
+  return `variantStock.${variantId}` as const;
+}
+
+/** The translated message of a field, or undefined when the field has no error. */
+function message(error: { readonly message?: string } | undefined): string | undefined {
+  const key = read(error);
   return key === undefined ? undefined : t(key);
 }
 
@@ -80,49 +99,62 @@ function ProductForm({ product, categories, onReload }: FormProps) {
   const save = product ? update : create;
   const isEdit = product !== undefined;
 
-  const { values, setValue } = useFormValues({
-    categoryId: product?.categoryId ?? '',
-    name: product?.name ?? '',
-    slug: product?.slug ?? '',
-    shortDescription: product?.shortDescription ?? '',
-    description: product?.description ?? '',
-    fulfilmentType: product?.fulfilmentType ?? ('InStock' as const),
-    leadTimeDays:
-      product?.leadTimeDays === null || product === undefined ? '' : String(product.leadTimeDays),
-    seoTitle: product?.seoTitle ?? '',
-    seoDescription: product?.seoDescription ?? '',
+  const variants = product?.variants ?? [];
+  // A made-to-order product has no stock, so when it becomes in-stock the stock of every variant must be given.
+  const stockVariantIds =
+    product?.fulfilmentType === 'MadeToOrder' ? variants.map((variant) => variant.id) : [];
+  // The error of the field stays until the next try, as the administrator types (decision 0040). The focus goes to the first
+  // invalid field on the screen (focusFirstInvalid), not by the order the fields were registered in.
+  const {
+    register,
+    handleSubmit,
+    setValue,
+    setError,
+    setFocus,
+    control,
+    formState: { errors },
+  } = useForm({
+    resolver: zodResolver(productSchema(stockVariantIds)),
+    defaultValues: {
+      categoryId: product?.categoryId ?? '',
+      name: product?.name ?? '',
+      slug: product?.slug ?? '',
+      shortDescription: product?.shortDescription ?? '',
+      description: product?.description ?? '',
+      fulfilmentType: product?.fulfilmentType ?? 'InStock',
+      leadTimeDays:
+        product?.leadTimeDays === null || product === undefined ? '' : String(product.leadTimeDays),
+      // Must stay an object with every id: see stockField.
+      variantStock: Object.fromEntries(stockVariantIds.map((id) => [id, ''])),
+      seoTitle: product?.seoTitle ?? '',
+      seoDescription: product?.seoDescription ?? '',
+    },
+    reValidateMode: 'onSubmit',
+    shouldFocusError: false,
+  });
+  const [categoryId, slug, fulfilmentType] = useWatch({
+    control,
+    name: ['categoryId', 'slug', 'fulfilmentType'],
   });
   // The slug follows the name only for a new product, and only until the administrator edits it.
   const [slugEdited, setSlugEdited] = useState(isEdit);
-  const [variantStock, setVariantStock] = useState<Record<string, string>>({});
-  const [errors, setErrors] = useState<ProductFormErrors>({});
-  const [stockErrors, setStockErrors] = useState<Record<string, MessageKey>>({});
   const [formError, setFormError] = useState<MessageKey | null>(null);
   const [conflict, setConflict] = useState(false);
 
-  const variants = product?.variants ?? [];
-  // A made-to-order product has no stock, so when it becomes in-stock the stock of every variant must be given.
-  const needsStock =
-    product?.fulfilmentType === 'MadeToOrder' &&
-    values.fulfilmentType === 'InStock' &&
-    variants.length > 0;
+  const needsStock = stockVariantIds.length > 0 && fulfilmentType === 'InStock';
   const clearsStock =
     product?.fulfilmentType === 'InStock' &&
-    values.fulfilmentType === 'MadeToOrder' &&
+    fulfilmentType === 'MadeToOrder' &&
     variants.length > 0;
-  const slugChangeBreaksLinks = product?.status === 'Published' && values.slug !== product.slug;
+  const slugChangeBreaksLinks = product?.status === 'Published' && slug !== product.slug;
   const options = categoryOptions(categories);
 
-  function handleError(error: Error, form: HTMLFormElement) {
-    const code = error instanceof ApiError ? error.code : null;
-    if (error instanceof ApiError && error.status === 409 && code === 'product.slug_taken') {
-      setErrors({ slug: 'products.error.slugTaken' });
-      focusField(form, 'slug');
-    } else if (error instanceof ApiError && error.status === 409) {
+  function handleError(error: Error) {
+    if (showServerFieldError(error, setError, SERVER_FIELD_ERRORS)) {
+      return;
+    }
+    if (error instanceof ApiError && error.status === 409) {
       setConflict(true);
-    } else if (error instanceof ApiError && code === 'product.category_not_found') {
-      setErrors({ categoryId: 'products.error.categoryNotFound' });
-      focusField(form, 'categoryId');
     } else if (error instanceof ApiError && error.status === 400) {
       setFormError('products.error.rejected');
     } else {
@@ -130,56 +162,26 @@ function ProductForm({ product, categories, onReload }: FormProps) {
     }
   }
 
-  function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    setFormError(null);
-    setConflict(false);
-
-    const found = validateProduct(values);
-    setErrors(found);
-
-    const stock: Record<string, number> = {};
-    const stockProblems: Record<string, MessageKey> = {};
-    if (needsStock) {
-      for (const variant of variants) {
-        const quantity = parseWholeNumber(variantStock[variant.id] ?? '');
-        if (quantity === null) {
-          stockProblems[variant.id] = 'products.error.variantStockInvalid';
-        } else {
-          stock[variant.id] = quantity;
-        }
-      }
-    }
-    setStockErrors(stockProblems);
-
-    const firstInvalid = FIELD_ORDER.find((field) => found[field] !== undefined);
-    if (firstInvalid) {
-      focusField(form, firstInvalid);
+  /** Focuses the first invalid field in the order on the screen: the fields above the stock, the stock, then the SEO fields. */
+  function focusFirstInvalid(found: FieldErrors<ProductFormValues>) {
+    const before = FIELDS_BEFORE_STOCK.find((field) => found[field] !== undefined);
+    if (before) {
+      setFocus(before);
       return;
     }
-    const firstBadStock = variants.find((variant) => variant.id in stockProblems);
-    if (firstBadStock) {
-      focusField(form, `variantStock-${firstBadStock.id}`);
+    // In the order the variants are shown, which is the order of stockVariantIds.
+    const badStock = stockVariantIds.find((id) => found.variantStock?.[id] !== undefined);
+    if (badStock !== undefined) {
+      setFocus(stockField(badStock));
       return;
     }
+    const after = FIELDS_AFTER_STOCK.find((field) => found[field] !== undefined);
+    if (after) {
+      setFocus(after);
+    }
+  }
 
-    const input: ProductInput = {
-      categoryId: values.categoryId,
-      name: values.name.trim(),
-      slug: values.slug,
-      shortDescription: values.shortDescription,
-      description: values.description,
-      fulfilmentType: values.fulfilmentType,
-      leadTimeDays:
-        values.fulfilmentType === 'MadeToOrder' ? parseWholeNumber(values.leadTimeDays) : null,
-      seoTitle: values.seoTitle.trim() === '' ? null : values.seoTitle,
-      seoDescription: values.seoDescription.trim() === '' ? null : values.seoDescription,
-      ...(needsStock ? { variantStock: stock } : {}),
-    };
-    const onError = (error: Error) => {
-      handleError(error, form);
-    };
+  const submit = handleSubmit((input) => {
     if (product) {
       update.mutate(
         { id: product.id, input, version: product.version },
@@ -187,7 +189,7 @@ function ProductForm({ product, categories, onReload }: FormProps) {
           onSuccess: () => {
             void navigate('/products');
           },
-          onError,
+          onError: handleError,
         },
       );
     } else {
@@ -196,13 +198,21 @@ function ProductForm({ product, categories, onReload }: FormProps) {
         onSuccess: (created) => {
           void navigate(`/products/${created.id}`);
         },
-        onError,
+        onError: handleError,
       });
     }
-  }
+  }, focusFirstInvalid);
 
   return (
-    <form onSubmit={handleSubmit} noValidate aria-labelledby="product-form-title">
+    <form
+      onSubmit={(event) => {
+        setFormError(null);
+        setConflict(false);
+        void submit(event);
+      }}
+      noValidate
+      aria-labelledby="product-form-title"
+    >
       <h2 id="product-form-title">
         {isEdit ? t('products.editTitle') : t('products.newTitle')}
         {product ? (
@@ -234,20 +244,12 @@ function ProductForm({ product, categories, onReload }: FormProps) {
         name="categoryId"
         label={t('products.form.category')}
         hint={
-          isCategoryHidden(categories, values.categoryId)
-            ? t('products.form.inactiveCategory')
-            : undefined
+          isCategoryHidden(categories, categoryId) ? t('products.form.inactiveCategory') : undefined
         }
         error={message(errors.categoryId)}
       >
         {(control) => (
-          <select
-            {...control}
-            value={values.categoryId}
-            onChange={(event) => {
-              setValue('categoryId', event.target.value);
-            }}
-          >
+          <select {...control} {...register('categoryId')}>
             <option value="">{t('products.form.chooseCategory')}</option>
             {options.map((option) => (
               <option key={option.id} value={option.id}>
@@ -267,16 +269,16 @@ function ProductForm({ product, categories, onReload }: FormProps) {
         {(control) => (
           <input
             {...control}
+            {...register('name', {
+              onChange: (event: { target: { value: string } }) => {
+                if (!slugEdited) {
+                  setValue('slug', slugFromName(event.target.value));
+                }
+              },
+            })}
             type="text"
             autoComplete="off"
-            value={values.name}
             maxLength={NAME_MAX_LENGTH + 50}
-            onChange={(event) => {
-              setValue('name', event.target.value);
-              if (!slugEdited) {
-                setValue('slug', slugFromName(event.target.value));
-              }
-            }}
           />
         )}
       </FormField>
@@ -297,16 +299,16 @@ function ProductForm({ product, categories, onReload }: FormProps) {
         {(control) => (
           <input
             {...control}
+            {...register('slug', {
+              onChange: () => {
+                setSlugEdited(true);
+              },
+            })}
             type="text"
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
-            value={values.slug}
             maxLength={SLUG_MAX_LENGTH + 50}
-            onChange={(event) => {
-              setSlugEdited(true);
-              setValue('slug', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -321,12 +323,9 @@ function ProductForm({ product, categories, onReload }: FormProps) {
         {(control) => (
           <textarea
             {...control}
+            {...register('shortDescription')}
             rows={2}
-            value={values.shortDescription}
             maxLength={SHORT_DESCRIPTION_MAX_LENGTH + 100}
-            onChange={(event) => {
-              setValue('shortDescription', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -337,16 +336,7 @@ function ProductForm({ product, categories, onReload }: FormProps) {
         label={t('products.form.description')}
         error={message(errors.description)}
       >
-        {(control) => (
-          <textarea
-            {...control}
-            rows={6}
-            value={values.description}
-            onChange={(event) => {
-              setValue('description', event.target.value);
-            }}
-          />
-        )}
+        {(control) => <textarea {...control} {...register('description')} rows={6} />}
       </FormField>
 
       <FormField
@@ -363,16 +353,7 @@ function ProductForm({ product, categories, onReload }: FormProps) {
         error={message(errors.fulfilmentType)}
       >
         {(control) => (
-          <select
-            {...control}
-            value={values.fulfilmentType}
-            onChange={(event) => {
-              const chosen = FULFILMENT_TYPES.find((type) => type === event.target.value);
-              if (chosen) {
-                setValue('fulfilmentType', chosen);
-              }
-            }}
-          >
+          <select {...control} {...register('fulfilmentType')}>
             {FULFILMENT_TYPES.map((type) => (
               <option key={type} value={type}>
                 {type === 'InStock'
@@ -383,9 +364,9 @@ function ProductForm({ product, categories, onReload }: FormProps) {
           </select>
         )}
       </FormField>
-      <p className="visually-hidden">{t(FULFILMENT_KEYS[values.fulfilmentType])}</p>
+      <p className="visually-hidden">{t(FULFILMENT_KEYS[fulfilmentType])}</p>
 
-      {values.fulfilmentType === 'MadeToOrder' ? (
+      {fulfilmentType === 'MadeToOrder' ? (
         <FormField
           id="product-lead-time"
           name="leadTimeDays"
@@ -396,13 +377,10 @@ function ProductForm({ product, categories, onReload }: FormProps) {
           {(control) => (
             <input
               {...control}
+              {...register('leadTimeDays')}
               type="text"
               inputMode="numeric"
               autoComplete="off"
-              value={values.leadTimeDays}
-              onChange={(event) => {
-                setValue('leadTimeDays', event.target.value);
-              }}
             />
           )}
         </FormField>
@@ -413,23 +391,17 @@ function ProductForm({ product, categories, onReload }: FormProps) {
             <FormField
               key={variant.id}
               id={`product-variant-stock-${variant.id}`}
-              name={`variantStock-${variant.id}`}
+              name={stockField(variant.id)}
               label={t('products.form.variantStock', { name: variant.name })}
-              error={message(stockErrors[variant.id])}
+              error={message(errors.variantStock?.[variant.id])}
             >
               {(control) => (
                 <input
                   {...control}
+                  {...register(stockField(variant.id))}
                   type="text"
                   inputMode="numeric"
                   autoComplete="off"
-                  value={variantStock[variant.id] ?? ''}
-                  onChange={(event) => {
-                    setVariantStock((current) => ({
-                      ...current,
-                      [variant.id]: event.target.value,
-                    }));
-                  }}
                 />
               )}
             </FormField>
@@ -446,13 +418,10 @@ function ProductForm({ product, categories, onReload }: FormProps) {
         {(control) => (
           <input
             {...control}
+            {...register('seoTitle')}
             type="text"
             autoComplete="off"
-            value={values.seoTitle}
             maxLength={SEO_TITLE_MAX_LENGTH + 50}
-            onChange={(event) => {
-              setValue('seoTitle', event.target.value);
-            }}
           />
         )}
       </FormField>
@@ -467,12 +436,9 @@ function ProductForm({ product, categories, onReload }: FormProps) {
         {(control) => (
           <textarea
             {...control}
+            {...register('seoDescription')}
             rows={3}
-            value={values.seoDescription}
             maxLength={SEO_DESCRIPTION_MAX_LENGTH + 100}
-            onChange={(event) => {
-              setValue('seoDescription', event.target.value);
-            }}
           />
         )}
       </FormField>

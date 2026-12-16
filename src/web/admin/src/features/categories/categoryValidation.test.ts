@@ -1,19 +1,33 @@
 import { describe, expect, it } from 'vitest';
-import {
-  DESCRIPTION_MAX_LENGTH,
-  NAME_MAX_LENGTH,
-  validateCategory,
-  type CategoryFormValues,
-} from './categoryValidation';
+import type { z } from 'zod';
+import { formMessages, type MessageKey } from '../../i18n';
+import { categorySchema, DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH } from './categoryValidation';
 
-const VALID: CategoryFormValues = {
+/** What the form holds: the input of the schema. */
+type CategoryFormValues = z.input<typeof categorySchema>;
+
+type CategoryField = keyof CategoryFormValues;
+type TextValues = Pick<CategoryFormValues, 'name' | 'slug' | 'description' | 'sortOrder'>;
+
+/** The errors of the schema as the form shows them: the text key of the first failed check of each field. */
+function validateCategory(values: TextValues): Partial<Record<CategoryField, MessageKey>> {
+  const result = categorySchema.safeParse({ ...values, parentId: '', isActive: true });
+  const errors: Partial<Record<CategoryField, MessageKey>> = {};
+  for (const issue of result.error?.issues ?? []) {
+    const field = issue.path[0] as CategoryField;
+    errors[field] ??= formMessages.read(issue);
+  }
+  return errors;
+}
+
+const VALID: TextValues = {
   name: 'Фигури',
   slug: 'figuri',
   description: '',
   sortOrder: '0',
 };
 
-describe('validateCategory', () => {
+describe('categorySchema', () => {
   it('accepts a valid form', () => {
     expect(validateCategory(VALID)).toEqual({});
   });
@@ -57,5 +71,40 @@ describe('validateCategory', () => {
     const errors = validateCategory({ name: '', slug: '', description: '', sortOrder: 'x' });
 
     expect(Object.keys(errors).sort()).toEqual(['name', 'slug', 'sortOrder']);
+  });
+});
+
+describe('categorySchema: what is sent', () => {
+  it('sends the name without the outer spaces, an empty parent and description as null, and the sort order as a number', () => {
+    expect(
+      categorySchema.parse({
+        name: ' Фигури ',
+        slug: 'figuri',
+        parentId: '',
+        description: '   ',
+        sortOrder: ' 7 ',
+        isActive: false,
+      }),
+    ).toEqual({
+      name: 'Фигури',
+      slug: 'figuri',
+      parentId: null,
+      description: null,
+      sortOrder: 7,
+      isActive: false,
+    });
+  });
+
+  it('sends a description that has text as it was typed', () => {
+    expect(
+      categorySchema.parse({
+        name: 'Фигури',
+        slug: 'figuri',
+        parentId: 'parent-id',
+        description: ' Малки фигури ',
+        sortOrder: '0',
+        isActive: true,
+      }),
+    ).toMatchObject({ parentId: 'parent-id', description: ' Малки фигури ' });
   });
 });

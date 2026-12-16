@@ -1,8 +1,12 @@
 import type { FieldValues, Path, UseFormSetError } from 'react-hook-form';
 import { ApiError } from './api/client';
 
-/** Where the error of the server with one code goes: the field next to which it is shown and its text key. */
+/**
+ * Where the error of the server with one code goes: the field next to which it is shown and its text key. `status` is the HTTP
+ * status the API sends the code with; the same code with another status is left to the general error of the page.
+ */
 export interface ServerFieldError<T extends FieldValues, K extends string> {
+  readonly status: number;
   readonly field: Path<T>;
   readonly message: K;
 }
@@ -40,7 +44,7 @@ export function createFormMessages<K extends string>(
 
     /**
      * Shows an error of the server next to its field and moves the focus there, when the error is an `ApiError` with a code from
-     * `codes`. Returns `false` for anything else, so the page shows its general error as before.
+     * `codes` and the status given for it. Returns `false` for anything else, so the page shows its general error as before.
      */
     showServerFieldError: <T extends FieldValues>(
       error: unknown,
@@ -49,7 +53,7 @@ export function createFormMessages<K extends string>(
     ): boolean => {
       const known =
         error instanceof ApiError && error.code !== null ? codes[error.code] : undefined;
-      if (known === undefined) {
+      if (known === undefined || !(error instanceof ApiError) || error.status !== known.status) {
         return false;
       }
       setError(known.field, { type: 'server', message: known.message }, { shouldFocus: true });

@@ -465,7 +465,9 @@ describe('Product form', () => {
 
     click('Запази');
 
-    expect(screen.getByLabelText('Категория')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Категория')).toHaveFocus();
+    });
     expect(screen.getByLabelText('Категория')).toHaveAccessibleDescription('Избери категория.');
     expect(screen.getByLabelText('Име')).toHaveAccessibleDescription('Въведи име.');
     expect(screen.getByLabelText('Адрес (слъг)')).toHaveAccessibleDescription(/Въведи адрес\./);
@@ -497,7 +499,9 @@ describe('Product form', () => {
     type('Срок за изработка (дни)', '0');
     click('Запази');
 
-    expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveFocus();
+    });
     expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveAccessibleDescription(/поне 1/);
   });
 
@@ -686,7 +690,9 @@ describe('Product form', () => {
       type('Наличност на „Син“', '3');
       click('Запази');
 
-      expect(screen.getByLabelText('Наличност на „Червен“')).toHaveFocus();
+      await waitFor(() => {
+        expect(screen.getByLabelText('Наличност на „Червен“')).toHaveFocus();
+      });
       expect(screen.getByLabelText('Наличност на „Червен“')).toHaveAccessibleDescription(
         /цяло число, 0 или повече/,
       );
@@ -703,6 +709,118 @@ describe('Product form', () => {
         leadTimeDays: null,
         variantStock: { a1: 3, a2: 0 },
       });
+    });
+
+    it('moves the focus to a wrong stock before a wrong SEO title, which is lower on the screen', async () => {
+      const api = fakeApi(
+        [
+          product('alpha', {
+            name: 'Алфа',
+            fulfilmentType: 'MadeToOrder',
+            leadTimeDays: 7,
+            variants: [variant('a1', { name: 'Син', stockQuantity: null })],
+          }),
+        ],
+        CATEGORY_LIST,
+      );
+      renderAt('/products/alpha');
+      await screen.findByDisplayValue('Алфа');
+
+      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
+      type('SEO заглавие', 'а'.repeat(201));
+      click('Запази');
+
+      await waitFor(() => {
+        expect(screen.getByLabelText('Наличност на „Син“')).toHaveFocus();
+      });
+      expect(screen.getByLabelText('SEO заглавие')).toBeInvalid();
+      expect(api.writes()).toEqual([]);
+    });
+
+    it('sends the stock by the id of each variant also when the ids look like numbers', async () => {
+      const api = fakeApi(
+        [
+          product('alpha', {
+            name: 'Алфа',
+            fulfilmentType: 'MadeToOrder',
+            leadTimeDays: 7,
+            variants: [
+              variant('1', { name: 'Син', stockQuantity: null }),
+              variant('2', { name: 'Червен', stockQuantity: null, sortOrder: 1 }),
+            ],
+          }),
+        ],
+        CATEGORY_LIST,
+      );
+      renderAt('/products/alpha');
+      await screen.findByDisplayValue('Алфа');
+
+      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
+      type('Наличност на „Син“', '4');
+      type('Наличност на „Червен“', '6');
+      click('Запази');
+
+      await waitFor(() => {
+        expect(api.writes()).toHaveLength(1);
+      });
+      expect(api.writes()[0]?.body).toMatchObject({ variantStock: { '1': 4, '2': 6 } });
+    });
+
+    it('keeps the stock with its variant when the variants are moved before the product is saved', async () => {
+      const api = fakeApi(
+        [
+          product('alpha', {
+            name: 'Алфа',
+            fulfilmentType: 'MadeToOrder',
+            leadTimeDays: 7,
+            variants: [
+              variant('a1', { name: 'Син', stockQuantity: null }),
+              variant('a2', { name: 'Червен', stockQuantity: null, sortOrder: 1 }),
+            ],
+          }),
+        ],
+        CATEGORY_LIST,
+      );
+      renderAt('/products/alpha');
+      await screen.findByDisplayValue('Алфа');
+
+      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
+      type('Наличност на „Син“', '5');
+      type('Наличност на „Червен“', '10');
+      fireEvent.click(screen.getByRole('button', { name: 'Премести „Червен“ нагоре' }));
+      await waitFor(() => {
+        expect(screen.getByRole('button', { name: 'Премести „Червен“ нагоре' })).toBeDisabled();
+      });
+
+      expect(screen.getByLabelText('Наличност на „Син“')).toHaveValue('5');
+      expect(screen.getByLabelText('Наличност на „Червен“')).toHaveValue('10');
+      click('Запази');
+
+      await waitFor(() => {
+        expect(api.writes()).toHaveLength(2);
+      });
+      expect(api.writes()[1]?.body).toMatchObject({ variantStock: { a1: 5, a2: 10 } });
+    });
+
+    it('moves the focus to the lead time before a wrong field lower in the form, although the lead time appeared later', async () => {
+      const api = fakeApi([], CATEGORY_LIST);
+      renderAt('/products/new');
+      await screen.findByLabelText('Име');
+      type('Категория', 'figures');
+      type('Име', 'Дракон');
+
+      fireEvent.change(screen.getByLabelText('Вид наличност'), {
+        target: { value: 'MadeToOrder' },
+      });
+      type('Срок за изработка (дни)', '0');
+      type('SEO заглавие', 'а'.repeat(201));
+      click('Запази');
+
+      await waitFor(() => {
+        expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveFocus();
+      });
+      expect(screen.getByLabelText('SEO заглавие')).toBeInvalid();
+      expect(api.writes()).toEqual([]);
     });
   });
 });
@@ -888,7 +1006,9 @@ describe('Variants', () => {
     renderAt('/products/alpha');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
-    expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
+    });
     type('Артикулен номер (SKU)', 'DRG-1');
     type('Име на варианта', 'Син');
     type('Цена (EUR)', '12,50');
@@ -948,7 +1068,9 @@ describe('Variants', () => {
     type('Стара цена (EUR)', 'abc');
     click('Запази варианта');
 
-    expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
+    });
     expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveAccessibleDescription(
       /Въведи артикулен номер/,
     );
@@ -972,7 +1094,9 @@ describe('Variants', () => {
     type('Наличност (брой)', '1');
     click('Запази варианта');
 
-    expect(screen.getByLabelText('Стара цена (EUR)')).toHaveFocus();
+    await waitFor(() => {
+      expect(screen.getByLabelText('Стара цена (EUR)')).toHaveFocus();
+    });
     expect(screen.getByLabelText('Стара цена (EUR)')).toHaveAccessibleDescription(
       /не може да е по-малка от цената/,
     );
