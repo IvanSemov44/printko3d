@@ -45,7 +45,7 @@ describe('Category list', () => {
 })
 ```
 
-**Образец:** `categories.test.tsx`, `categoryValidation.test.ts`. **Днес:** Да.
+**Образец:** `categoryList.test.tsx`, `categoryValidation.test.ts`. **Днес:** Да.
 
 ### TW3. Един тест проверява едно поведение
 
@@ -157,7 +157,7 @@ private static readonly FakeRepositoryManager Repositories = new();
 private readonly FakeRepositoryManager _repositories = new();
 ```
 
-**Образец:** `CategoryManagementTests` и `CatalogConstraintTests`; `categories.test.tsx` (`afterEach`). **Днес:** Да.
+**Образец:** `CategoryManagementTests` и `CatalogConstraintTests`; `categoryList.test.tsx` (`afterEach`). **Днес:** Да.
 
 ## 4. Frontend
 
@@ -175,7 +175,7 @@ screen.getByRole("button", { name: "Активирай „Стари“" });
 screen.getByLabelText("Име");
 ```
 
-**Образец:** `categories.test.tsx` („gives every button of a row a name…“). **Днес:** **Не**: 16 места с `closest(…)` или `querySelector`; плюс `getByTestId` на 10 места (виж [testing.md](testing.md), D28; класовете са D42).
+**Образец:** `categoryList.test.tsx` („gives every button of a row a name…“). **Днес:** **Не**: 16 места с `closest(…)` или `querySelector`; плюс `getByTestId` на 10 места (виж [testing.md](testing.md), D28; класовете са D42).
 
 ### TW10. Действията са на потребителя: `userEvent`, а `fireEvent` е изключение
 
@@ -209,7 +209,7 @@ expect(await screen.findByText("Запазено")).toBeInTheDocument();
 expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 ```
 
-**Образец:** `categories.test.tsx` (`findByRole`, `queryBy`). **Днес:** Да (в `waitFor` няма `fireEvent`).
+**Образец:** `categoryList.test.tsx` (`findByRole`, `queryBy`). **Днес:** Да (в `waitFor` няма `fireEvent`).
 
 ### TW12. Проверява се това, което вижда потребителят, не вътрешността
 
@@ -224,7 +224,7 @@ expect(container).toMatchSnapshot();
 expect(screen.getByRole("dialog", { name: "Изтриване" })).toBeVisible();
 ```
 
-**Образец:** `categories.test.tsx`. **Днес:** Да (няма снимки).
+**Образец:** `categoryList.test.tsx`. **Днес:** Да (няма снимки).
 
 ### TW13. Мрежата се имитира като истинско API, не като редица от отговори
 
@@ -240,7 +240,7 @@ const api = fakeApi([FIGURES, TOYS]);
 expect(api.writes()).toEqual([{ method: 'POST', url: BASE, body: { slug: 'figuri', … } }]);
 ```
 
-**Образец:** `fakeApi` в `categories.test.tsx`. **Днес:** Да за админ панела; за магазина при преглед.
+**Образец:** `fakeApi` в `testing/categoriesApi.tsx`. **Днес:** Да за админ панела; за магазина при преглед.
 
 ### TW14. Страницата има проверка с `axe`
 
