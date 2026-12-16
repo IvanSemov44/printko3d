@@ -51,7 +51,8 @@ const SERVER_FIELD_ERRORS = {
 
 /**
  * The field of the stock of a variant, by its id and not by its place, so a typed value stays with its variant when the variants
- * are moved. A variant id is a UUID with dashes, so react-hook-form does not take it for an array index.
+ * are moved. The default values start `variantStock` as an object with every id, so react-hook-form writes into it; without
+ * that object it would make an array for an id that looks like a number (a test covers it).
  */
 function stockField(variantId: string) {
   return `variantStock.${variantId}` as const;
@@ -122,6 +123,7 @@ function ProductForm({ product, categories, onReload }: FormProps) {
       fulfilmentType: product?.fulfilmentType ?? 'InStock',
       leadTimeDays:
         product?.leadTimeDays === null || product === undefined ? '' : String(product.leadTimeDays),
+      // Must stay an object with every id: see stockField.
       variantStock: Object.fromEntries(stockVariantIds.map((id) => [id, ''])),
       seoTitle: product?.seoTitle ?? '',
       seoDescription: product?.seoDescription ?? '',

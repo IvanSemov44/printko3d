@@ -711,6 +711,35 @@ describe('Product form', () => {
       });
     });
 
+    it('sends the stock by the id of each variant also when the ids look like numbers', async () => {
+      const api = fakeApi(
+        [
+          product('alpha', {
+            name: 'Алфа',
+            fulfilmentType: 'MadeToOrder',
+            leadTimeDays: 7,
+            variants: [
+              variant('1', { name: 'Син', stockQuantity: null }),
+              variant('2', { name: 'Червен', stockQuantity: null, sortOrder: 1 }),
+            ],
+          }),
+        ],
+        CATEGORY_LIST,
+      );
+      renderAt('/products/alpha');
+      await screen.findByDisplayValue('Алфа');
+
+      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
+      type('Наличност на „Син“', '4');
+      type('Наличност на „Червен“', '6');
+      click('Запази');
+
+      await waitFor(() => {
+        expect(api.writes()).toHaveLength(1);
+      });
+      expect(api.writes()[0]?.body).toMatchObject({ variantStock: { '1': 4, '2': 6 } });
+    });
+
     it('keeps the stock with its variant when the variants are moved before the product is saved', async () => {
       const api = fakeApi(
         [
