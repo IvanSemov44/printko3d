@@ -418,7 +418,7 @@ public sealed class AdminProductImagesApiTests(PostgresFixture postgres, S3Fixtu
     }
 
     [Fact]
-    public async Task Delete_RemovesTheRowAndTheFile_AndTheNextImageBecomesPrimary_ForTheShopToo()
+    public async Task Delete_Is204WithNoBody_RemovesTheRowAndTheFile_AndTheNextImageBecomesPrimary_ForTheShopToo()
     {
         await using var host = await CreateHostAsync();
         var cookie = await host.LoginAsync();
@@ -430,7 +430,11 @@ public sealed class AdminProductImagesApiTests(PostgresFixture postgres, S3Fixtu
 
         var response = await host.SendAsync(HttpMethod.Delete, $"{Base}/{productId}/images/{first}", cookie: cookie);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Empty(await response.Content.ReadAsByteArrayAsync());
+        var admin = await AdminProductAsync(host, cookie, productId);
+        Assert.Equal([second], IdsInOrder(admin));
+        Assert.Equal([second], PrimaryIds(admin));
         var shop = await PublicProductAsync(host, slug);
         Assert.Equal([second], IdsInOrder(shop));
         Assert.Equal([second], PrimaryIds(shop));

@@ -86,17 +86,19 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
         return Ok(await services.Product.GetAsync(id, cancellationToken));
     }
 
-    /// <summary>Deletes the image and its file. If it was the primary image, the first one in order becomes primary.</summary>
+    /// <summary>
+    /// Deletes the image and its file. If it was the primary image, the first one in order becomes primary. Answers 204
+    /// with no body (rule 6 of decision 0017): the panel reads the product again with a GET.
+    /// </summary>
     /// <remarks>Errors: 404 product.not_found or image.not_found.</remarks>
     [HttpDelete("{imageId:guid}")]
-    [ProducesResponseType<ProductAdminDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<ProductAdminDto>> Delete(
-        Guid id, Guid imageId, CancellationToken cancellationToken)
+    public async Task<ActionResult> Delete(Guid id, Guid imageId, CancellationToken cancellationToken)
     {
         await services.Product.DeleteImageAsync(id, imageId, cancellationToken);
-        return Ok(await services.Product.GetAsync(id, cancellationToken));
+        return NoContent();
     }
 }

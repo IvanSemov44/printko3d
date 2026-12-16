@@ -1,4 +1,4 @@
-import { apiRequest, apiSend, apiUpload } from './http';
+import { apiDelete, apiRequest, apiSend, apiUpload } from './http';
 import type { MoveDirection } from './adminCategories';
 import {
   field,
@@ -392,13 +392,10 @@ export async function moveProductImage(
   );
 }
 
-/** Deletes the row and the file. If it was the primary image, the first one in order becomes primary. */
-export async function deleteProductImage(
-  productId: string,
-  imageId: string,
-): Promise<AdminProduct> {
-  return readProduct(
-    await apiSend('DELETE', `${PRODUCTS_PATH}/${productId}/images/${imageId}`, undefined),
-    'product',
-  );
+/**
+ * Deletes the row and the file. If it was the primary image, the first one in order becomes primary. The API answers
+ * 204 without a body (rule 6 of decision 0017), so the caller reads the product again with a GET.
+ */
+export async function deleteProductImage(productId: string, imageId: string): Promise<void> {
+  await apiDelete(`${PRODUCTS_PATH}/${productId}/images/${imageId}`);
 }
