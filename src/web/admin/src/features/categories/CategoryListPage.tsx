@@ -2,9 +2,10 @@ import { ApiError, type AdminCategory } from '@storefront/shared';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { t, type MessageKey } from '../../i18n';
-import { buildCategoryTree, siblingsOf } from './categoryTree';
+import { buildCategoryTree, siblingsOf } from '../../components/categoryTree';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { useAdminCategories, useMoveCategory, useSetCategoryActive } from './useCategories';
+import { useAdminCategories } from '../../components/useAdminCategories';
+import { useMoveCategory, useSetCategoryActive } from './useCategories';
 
 /** A 409 means someone else saved the category first; the list is reloaded and the action can be repeated. */
 function messageForActionError(error: Error): MessageKey {
