@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { findOrder, findOrderByToken, FormField, type Order } from '@storefront/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { FormField, type Order } from '@storefront/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
@@ -10,6 +9,7 @@ import { useT } from '../store-settings/useStoreSettings';
 import { myOrderFailure } from './myOrderFailure';
 import { myOrderSchema } from './myOrderValidation';
 import { OrderView } from './OrderView';
+import { useFindOrder, useOrderByToken } from './useOrderLookup';
 
 const { read } = formMessages;
 
@@ -25,10 +25,7 @@ function LookupForm({ onFound }: { onFound: (order: Order) => void }) {
     defaultValues: { number: '', email: '' },
     reValidateMode: 'onSubmit',
   });
-  const search = useMutation({
-    mutationFn: ({ number, email }: { number: number; email: string }) => findOrder(number, email),
-    onSuccess: onFound,
-  });
+  const search = useFindOrder(onFound);
 
   const submit = handleSubmit((input) => {
     search.mutate(input);
@@ -84,13 +81,7 @@ function LookupForm({ onFound }: { onFound: (order: Order) => void }) {
 /** The order that the key of the link in an email belongs to. A key that is wrong sends the buyer to the form. */
 function TokenOrder({ token }: { token: string }) {
   const t = useT();
-  const { data, isError, isPending } = useQuery({
-    queryKey: ['my-order', 'token', token],
-    queryFn: ({ signal }) => findOrderByToken(token, signal),
-    retry: false,
-    // The key is a secret in an address: the answer is not kept for a later visit.
-    gcTime: 0,
-  });
+  const { data, isError, isPending } = useOrderByToken(token);
 
   if (isPending) {
     return <p role="status">{t('myOrder.loading')}</p>;
