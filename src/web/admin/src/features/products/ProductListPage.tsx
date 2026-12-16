@@ -1,57 +1,15 @@
-import { formatMoney, type AdminProductListItem } from '@storefront/shared';
+import { formatMoney } from '@storefront/shared';
 import { Link, useSearchParams } from 'react-router';
 import { t } from '../../i18n';
 import { useAdminCategories } from '../../components/useAdminCategories';
-import { FULFILMENT_KEYS, STATUS_KEYS, STATUS_TONES } from './productLabels';
 import { DataTable } from '../../components/DataTable';
-import { StatusBadge } from '../../components/StatusBadge';
 import { useStoreMoney } from '../../components/useStoreMoney';
 import { useAdminProducts } from './useProducts';
 import { ProductFilters } from './ProductFilters';
+import { ProductRow } from './ProductRow';
 import { hasFilters, readFilters, writeFilters, type Filters } from './productListFilters';
 
 const PAGE_SIZE = 20;
-
-function ProductRow({
-  product,
-  priceText,
-}: {
-  product: AdminProductListItem;
-  priceText: (minPrice: number) => string;
-}) {
-  return (
-    <tr>
-      <th scope="row">
-        <strong>{product.name}</strong>
-        <br />
-        <span className="field-hint">{product.slug}</span>
-      </th>
-      <td>{product.categoryName}</td>
-      <td>
-        <StatusBadge tone={STATUS_TONES[product.status]}>
-          {t(STATUS_KEYS[product.status])}
-        </StatusBadge>
-      </td>
-      <td>{t(FULFILMENT_KEYS[product.fulfilmentType])}</td>
-      <td className="num">{product.variantCount}</td>
-      <td className="num">
-        {product.minPrice === null ? t('products.table.noPrice') : priceText(product.minPrice)}
-      </td>
-      <td className="num">
-        {product.totalStock === null ? t('products.table.noStock') : product.totalStock}
-      </td>
-      <td>
-        <Link
-          className="button secondary row-link"
-          to={`/products/${product.id}`}
-          aria-label={t('products.edit', { name: product.name })}
-        >
-          {t('products.editShort')}
-        </Link>
-      </td>
-    </tr>
-  );
-}
 
 export function ProductListPage() {
   const [params, setParams] = useSearchParams();
