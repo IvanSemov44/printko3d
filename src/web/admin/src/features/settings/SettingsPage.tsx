@@ -13,7 +13,7 @@ import {
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
-import { formMessages, t, type MessageKey } from '../../i18n';
+import { message, t, type MessageKey } from '../../i18n';
 import {
   CURRENCIES,
   LOCALES,
@@ -24,14 +24,6 @@ import {
   settingsSchema,
 } from './settingsValidation';
 import { useAdminStoreSettings, useSaveStoreSettings } from './useStoreSettings';
-
-const { read } = formMessages;
-
-/** The translated message of a field, or undefined when the field has no error. */
-function message(error: { readonly message?: string } | undefined): string | undefined {
-  const key = read(error);
-  return key === undefined ? undefined : t(key);
-}
 
 type Confirmation = 'currency' | 'demo';
 

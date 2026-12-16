@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useForm, useWatch, type FieldErrors } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
 import { StatusBadge } from '../../components/StatusBadge';
-import { formMessages, t, type MessageKey } from '../../i18n';
+import { formMessages, message, t, type MessageKey } from '../../i18n';
 import { buildCategoryTree } from '../../components/categoryTree';
 import { SLUG_MAX_LENGTH, slugFromName } from '../../components/slug';
 import { useAdminCategories } from '../../components/useAdminCategories';
@@ -23,7 +23,7 @@ import { useStoreMoney } from '../../components/useStoreMoney';
 import { useAdminProduct, useCreateProduct, useUpdateProduct } from './useProducts';
 import { VariantsSection } from './VariantsSection';
 
-const { read, showServerFieldError } = formMessages;
+const { showServerFieldError } = formMessages;
 
 /** The fields above the stock of the variants, in the order of the form (F19). */
 const FIELDS_BEFORE_STOCK = [
@@ -56,12 +56,6 @@ const SERVER_FIELD_ERRORS = {
  */
 function stockField(variantId: string) {
   return `variantStock.${variantId}` as const;
-}
-
-/** The translated message of a field, or undefined when the field has no error. */
-function message(error: { readonly message?: string } | undefined): string | undefined {
-  const key = read(error);
-  return key === undefined ? undefined : t(key);
 }
 
 /** The categories in the order of the tree, a subcategory after its parent and with the parent's name in front. */

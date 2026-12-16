@@ -2,17 +2,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ApiError, FormField, IMAGE_ALT_MAX_LENGTH, type AdminProduct } from '@storefront/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { formMessages, t, type MessageKey } from '../../i18n';
+import { message, t, type MessageKey } from '../../i18n';
 import { imageUploadSchema } from './imageValidation';
 import { useUploadImage } from './useProducts';
-
-const { read } = formMessages;
-
-/** The translated message of a field, or undefined when the field has no error. */
-function message(error: { readonly message?: string } | undefined): string | undefined {
-  const key = read(error);
-  return key === undefined ? undefined : t(key);
-}
 
 /** What the server's refusal means for the form: a message for the file field, or one for the whole form. */
 function describeRefusal(error: Error): { fileError: MessageKey } | { formError: MessageKey } {

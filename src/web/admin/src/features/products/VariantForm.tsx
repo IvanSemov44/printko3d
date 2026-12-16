@@ -11,7 +11,7 @@ import {
 
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { formMessages, t, type MessageKey } from '../../i18n';
+import { formMessages, message, t, type MessageKey } from '../../i18n';
 import { useAddVariant, useUpdateVariant } from './useProducts';
 import {
   ATTRIBUTE_NAME_MAX_LENGTH,
@@ -21,18 +21,12 @@ import {
   variantSchema,
 } from './variantValidation';
 
-const { read, showServerFieldError } = formMessages;
+const { showServerFieldError } = formMessages;
 
 /** The errors of the server that belong next to a field. */
 const SERVER_FIELD_ERRORS = {
   'variant.sku_taken': { status: 409, field: 'sku', message: 'variants.error.skuTaken' },
 } as const;
-
-/** The translated message of a field, or undefined when the field has no error. */
-function message(error: { readonly message?: string } | undefined): string | undefined {
-  const key = read(error);
-  return key === undefined ? undefined : t(key);
-}
 
 export interface VariantFormProps {
   product: AdminProduct;
