@@ -76,7 +76,7 @@
 | Интеграционни      | `Persistence/CatalogData` (`Category`, `Product`, `Variant`) с параметри по подразбиране                                 | Нов обект се създава през `CatalogData`, а тестът подава само полето, което проверява      |
 | Unit               | `FakeRepositoryManager`, `FakeImageStorage`                                                                              | Нов repository в `Contracts/` значи ново поле във `FakeRepositoryManager` в същата промяна |
 | Магазин (фронтенд) | `storefront/src/testing/`: `renderApp`, `axe`, `text`                                                                    | Общото за тестове на магазина е тук                                                        |
-| Админ (фронтенд)   | `admin/src/testing/axe.ts`; няма друг общ каталог; `category()`, `variant()`, `product()` са вътре в `products.test.tsx` | Когато втори файл има нужда от тях, отиват в `admin/src/testing/` (както в магазина)       |
+| Админ (фронтенд)   | `admin/src/testing/axe.ts`; `productData.ts` (`category()`, `variant()`, `product()`) и `productsApi.tsx` (API в паметта и `renderAt` за тестовете на продуктите) | Нов общ помощник отива в `admin/src/testing/` (както в магазина)                           |
 
 ## Голям тестов файл
 

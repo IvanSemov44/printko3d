@@ -146,7 +146,7 @@
 - **Как се познава:** Тестови данни, на които липсват полета, които API връща.
 - **Защо:** Проверката на формата на отговора пропада в тестовете, а не в продукция, или (по-лошо) не се включва, за да мине тестът.
 - **Как:** Данните за проба се строят от помощник, който връща всички полета, а тестът подава само нужното.
-- **Образец:** `category()`/`variant()`/`product()` в `products.test.tsx`; `categoriesFixture()` в `storefront/src/testing/renderApp.tsx`.
+- **Образец:** `category()`/`variant()`/`product()` в `admin/src/testing/productData.ts`; `categoriesFixture()` в `storefront/src/testing/renderApp.tsx`.
 
 ### 21. Текст в кода
 
