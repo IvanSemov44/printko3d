@@ -711,6 +711,32 @@ describe('Product form', () => {
       });
     });
 
+    it('moves the focus to a wrong stock before a wrong SEO title, which is lower on the screen', async () => {
+      const api = fakeApi(
+        [
+          product('alpha', {
+            name: 'Алфа',
+            fulfilmentType: 'MadeToOrder',
+            leadTimeDays: 7,
+            variants: [variant('a1', { name: 'Син', stockQuantity: null })],
+          }),
+        ],
+        CATEGORY_LIST,
+      );
+      renderAt('/products/alpha');
+      await screen.findByDisplayValue('Алфа');
+
+      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
+      type('SEO заглавие', 'а'.repeat(201));
+      click('Запази');
+
+      await waitFor(() => {
+        expect(screen.getByLabelText('Наличност на „Син“')).toHaveFocus();
+      });
+      expect(screen.getByLabelText('SEO заглавие')).toBeInvalid();
+      expect(api.writes()).toEqual([]);
+    });
+
     it('sends the stock by the id of each variant also when the ids look like numbers', async () => {
       const api = fakeApi(
         [

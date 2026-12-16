@@ -26,8 +26,8 @@ import { VariantsSection } from './VariantsSection';
 
 const { read, showServerFieldError } = formMessages;
 
-/** The fields in the order of the form. The stock of the variants comes after them, as before (F19). */
-const FIELD_ORDER = [
+/** The fields above the stock of the variants, in the order of the form (F19). */
+const FIELDS_BEFORE_STOCK = [
   'categoryId',
   'name',
   'slug',
@@ -35,9 +35,10 @@ const FIELD_ORDER = [
   'description',
   'fulfilmentType',
   'leadTimeDays',
-  'seoTitle',
-  'seoDescription',
 ] as const;
+
+/** The fields below the stock of the variants, in the order of the form. */
+const FIELDS_AFTER_STOCK = ['seoTitle', 'seoDescription'] as const;
 
 /** The errors of the server that belong next to a field. */
 const SERVER_FIELD_ERRORS = {
@@ -103,7 +104,7 @@ function ProductForm({ product, categories, onReload }: FormProps) {
   const stockVariantIds =
     product?.fulfilmentType === 'MadeToOrder' ? variants.map((variant) => variant.id) : [];
   // The error of the field stays until the next try, as the administrator types (decision 0040). The focus goes to the first
-  // invalid field in FIELD_ORDER and then to the stock, so it is moved here and not by the order the fields were registered in.
+  // invalid field on the screen (focusFirstInvalid), not by the order the fields were registered in.
   const {
     register,
     handleSubmit,
@@ -161,16 +162,22 @@ function ProductForm({ product, categories, onReload }: FormProps) {
     }
   }
 
+  /** Focuses the first invalid field in the order on the screen: the fields above the stock, the stock, then the SEO fields. */
   function focusFirstInvalid(found: FieldErrors<ProductFormValues>) {
-    const firstInvalid = FIELD_ORDER.find((field) => found[field] !== undefined);
-    if (firstInvalid) {
-      setFocus(firstInvalid);
+    const before = FIELDS_BEFORE_STOCK.find((field) => found[field] !== undefined);
+    if (before) {
+      setFocus(before);
       return;
     }
     // In the order the variants are shown, which is the order of stockVariantIds.
-    const firstBadStock = stockVariantIds.find((id) => found.variantStock?.[id] !== undefined);
-    if (firstBadStock !== undefined) {
-      setFocus(stockField(firstBadStock));
+    const badStock = stockVariantIds.find((id) => found.variantStock?.[id] !== undefined);
+    if (badStock !== undefined) {
+      setFocus(stockField(badStock));
+      return;
+    }
+    const after = FIELDS_AFTER_STOCK.find((field) => found[field] !== undefined);
+    if (after) {
+      setFocus(after);
     }
   }
 
