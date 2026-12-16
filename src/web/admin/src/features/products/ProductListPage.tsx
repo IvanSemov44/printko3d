@@ -1,7 +1,7 @@
 import { formatMoney, type AdminProductListItem, type ProductStatus } from '@storefront/shared';
 import { Link, useSearchParams } from 'react-router';
 import { t } from '../../i18n';
-import { useAdminCategories } from '../categories/useCategories';
+import { useAdminCategories } from '../../components/useAdminCategories';
 import { FULFILMENT_KEYS, PRODUCT_STATUSES, STATUS_KEYS, STATUS_TONES } from './productLabels';
 import { parseWholeNumber } from './productValidation';
 import { DataTable } from '../../components/DataTable';

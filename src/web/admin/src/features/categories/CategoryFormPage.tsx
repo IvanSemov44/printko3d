@@ -5,8 +5,9 @@ import { useForm } from 'react-hook-form';
 import { Link, useNavigate, useParams } from 'react-router';
 import { formMessages, t, type MessageKey } from '../../i18n';
 import { categorySchema, DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH } from './categoryValidation';
-import { SLUG_MAX_LENGTH, slugFromName } from './slug';
-import { useAdminCategories, useCreateCategory, useUpdateCategory } from './useCategories';
+import { SLUG_MAX_LENGTH, slugFromName } from '../../components/slug';
+import { useAdminCategories } from '../../components/useAdminCategories';
+import { useCreateCategory, useUpdateCategory } from './useCategories';
 
 const { read, showServerFieldError } = formMessages;
 

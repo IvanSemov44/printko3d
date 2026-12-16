@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { formMessages } from '../../i18n';
-import { SLUG_FORMAT, SLUG_MAX_LENGTH } from './slug';
+import { SLUG_FORMAT, SLUG_MAX_LENGTH } from '../../components/slug';
 
 const { key } = formMessages;
 
