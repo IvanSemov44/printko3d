@@ -1,4 +1,4 @@
-import { formatMoney, ORDER_STATUSES, type OrderStatus } from '@storefront/shared';
+import { formatMoney, FormField, ORDER_STATUSES, type OrderStatus } from '@storefront/shared';
 import { Link, useSearchParams } from 'react-router';
 import { t } from '../../i18n';
 import { DataTable } from '../../components/DataTable';
@@ -116,17 +116,17 @@ export function OrderListPage() {
             change({ search: input instanceof HTMLInputElement ? input.value.trim() : '' });
           }}
         >
-          <div className="field">
-            <label htmlFor="filter-search">{t('orders.filters.search')}</label>
-            <input
-              id="filter-search"
-              name="search"
-              type="search"
-              autoComplete="off"
-              maxLength={SEARCH_MAX_LENGTH}
-              defaultValue={filters.search}
-            />
-          </div>
+          <FormField id="filter-search" name="search" label={t('orders.filters.search')}>
+            {(control) => (
+              <input
+                {...control}
+                type="search"
+                autoComplete="off"
+                maxLength={SEARCH_MAX_LENGTH}
+                defaultValue={filters.search}
+              />
+            )}
+          </FormField>
           <button type="submit">{t('orders.filters.searchButton')}</button>
         </form>
 
