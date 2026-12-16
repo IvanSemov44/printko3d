@@ -33,8 +33,8 @@
 
 **39b: един request тип на файл (D90)**
 
-- Осемте типа от `CustomerRequests.cs` и `OrderLookupRequests.cs` са в свой файл с името на типа; двата стари файла ги няма. Имената, атрибутите и коментарите са същите.
-- `ApiStructureTests` има `Rule4_ARequestFile_HoldsOneTypeNamedAfterIt`: всеки файл в `Requests/` има точно един публичен тип с името на файла. Видян да пада върху стария код (тестът е първи commit).
+- Осемте типа от `CustomerRequests.cs` и `OrderLookupRequests.cs` са в свой файл с името на типа; двата стари файла ги няма. Тестът намери и трети файл: `ReplaceShippingTariffRequest.cs` държеше и `ShippingStepRequest` (задача 25); той също е в свой файл. Имената, атрибутите и коментарите са същите.
+- `ApiStructureTests` има `Rule4_ARequestFile_HoldsOneTypeNamedAfterIt`: всеки файл в `Requests/` има точно един публичен тип с името на файла. Видян да пада върху стария код, преди местенето (в commit-а е след него, за да не остава червен commit).
 - `openapi.json` и `schema.d.ts` не се променят (R9).
 
 **39c: магазинът вика API през hooks (D77)**
