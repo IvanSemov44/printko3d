@@ -1950,16 +1950,12 @@ export interface paths {
       };
       requestBody?: never;
       responses: {
-        /** @description OK */
-        200: {
+        /** @description No Content */
+        204: {
           headers: {
             [name: string]: unknown;
           };
-          content: {
-            'text/plain': components['schemas']['ProductAdminDto'];
-            'application/json': components['schemas']['ProductAdminDto'];
-            'text/json': components['schemas']['ProductAdminDto'];
-          };
+          content?: never;
         };
         /** @description Unauthorized */
         401: {
