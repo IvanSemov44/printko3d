@@ -42,7 +42,7 @@ docs/decisions/0021-product-row-version.md
 
 Решение за версията на настройките (0019) е оправдано, защото носи ново правило: заключване на валутата.
 
-**Образец:** [задача 12](../tasks/12-admin-products-and-variants.md) (версията на продукта без ново решение) и [0019](../decisions/0019-store-settings-row-version-and-currency-lock.md) (с ново правило). **Днес:** Да.
+**Образец:** [задача 12](../tasks/archive/12-admin-products-and-variants.md) (версията на продукта без ново решение) и [0019](../decisions/0019-store-settings-row-version-and-currency-lock.md) (с ново правило). **Днес:** Да.
 
 ### AD3. Решението е по шаблона, влиза в списъка и не се редактира след приемане
 
@@ -337,7 +337,7 @@ public sealed record UpdatePromotion(string Name, int PercentOff);
 public sealed record UpdateCategory(string Name, string Slug, /* … */ uint Version);
 ```
 
-**Образец:** [0016](../decisions/0016-admin-categories-list-and-row-version.md), [0019](../decisions/0019-store-settings-row-version-and-currency-lock.md). **Днес:** Да за трите обекта. Вариантите и снимките са без версия по препоръка от описанието на [задача 12](../tasks/12-admin-products-and-variants.md); отделно решение няма (D48).
+**Образец:** [0016](../decisions/0016-admin-categories-list-and-row-version.md), [0019](../decisions/0019-store-settings-row-version-and-currency-lock.md). **Днес:** Да за трите обекта. Вариантите и снимките са без версия по препоръка от описанието на [задача 12](../tasks/archive/12-admin-products-and-variants.md); отделно решение няма (D48).
 
 ### AD22. Версия на нов обект се добавя на шест места и миграцията е празна
 

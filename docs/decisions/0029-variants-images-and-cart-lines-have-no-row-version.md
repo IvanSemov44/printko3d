@@ -5,7 +5,7 @@
 
 ## Контекст
 
-Версия на реда (`xmin`, `409` при остарял запис) е в `Category`, `Product` и `StoreSettings` (решения [0016](0016-admin-categories-list-and-row-version.md) и [0019](0019-store-settings-row-version-and-currency-lock.md), правила B6 и AD21). Вариантите (`ProductVariant`), снимките (`ProductImage`) и редовете на количката (`CartItem`) нямат версия. Това беше записано само като препоръка в [описанието на задача 12](../tasks/12-admin-products-and-variants.md) (дълг D48) и като приет дълг D55 за количката. AD21 допуска обект без версия, ако това е решение, записано някъде; тук то е записано.
+Версия на реда (`xmin`, `409` при остарял запис) е в `Category`, `Product` и `StoreSettings` (решения [0016](0016-admin-categories-list-and-row-version.md) и [0019](0019-store-settings-row-version-and-currency-lock.md), правила B6 и AD21). Вариантите (`ProductVariant`), снимките (`ProductImage`) и редовете на количката (`CartItem`) нямат версия. Това беше записано само като препоръка в [описанието на задача 12](../tasks/archive/12-admin-products-and-variants.md) (дълг D48) и като приет дълг D55 за количката. AD21 допуска обект без версия, ако това е решение, записано някъде; тук то е записано.
 
 Как се променят днес:
 
