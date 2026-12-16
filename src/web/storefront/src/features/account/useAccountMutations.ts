@@ -1,11 +1,14 @@
 import {
   ApiError,
   changeCustomerPassword,
+  confirmCustomerEmail,
   getCurrentCustomer,
   loginCustomer,
   logoutCustomer,
   registerCustomer,
+  requestPasswordReset,
   resendCustomerConfirmation,
+  resetCustomerPassword,
   type Customer,
 } from '@storefront/shared';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -118,6 +121,30 @@ export function useChangePassword() {
 
 export function useResendConfirmation() {
   return useMutation({ mutationFn: () => resendCustomerConfirmation() });
+}
+
+/** Confirms the address with the two values of the link in the confirmation email. */
+export function useConfirmEmail(email: string, token: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => confirmCustomerEmail(email, token),
+    onSuccess: () => {
+      // A buyer who is signed in has an address that is confirmed now.
+      void queryClient.invalidateQueries({ queryKey: CUSTOMER_KEY });
+    },
+  });
+}
+
+/** Asks for the email with the link for a new password. */
+export function useRequestPasswordReset() {
+  return useMutation({ mutationFn: (email: string) => requestPasswordReset(email) });
+}
+
+/** Sets a new password with the two values of the link in the email. */
+export function useResetPassword(email: string, token: string) {
+  return useMutation({
+    mutationFn: (newPassword: string) => resetCustomerPassword({ email, token, newPassword }),
+  });
 }
 
 /** Signs the buyer out and opens the home page. It belongs to the profile: the buyer is forgotten when that is gone. */

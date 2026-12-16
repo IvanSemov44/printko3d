@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FormField, requestPasswordReset } from '@storefront/shared';
-import { useMutation } from '@tanstack/react-query';
+import { FormField } from '@storefront/shared';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { formMessages } from '../../i18n';
@@ -8,6 +7,7 @@ import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
 import { passwordFailure } from './accountErrors';
 import { forgotPasswordSchema } from './accountValidation';
+import { useRequestPasswordReset } from './useAccountMutations';
 
 const { read } = formMessages;
 
@@ -27,7 +27,7 @@ export function ForgotPasswordPage() {
     defaultValues: { email: '' },
     reValidateMode: 'onSubmit',
   });
-  const ask = useMutation({ mutationFn: (email: string) => requestPasswordReset(email) });
+  const ask = useRequestPasswordReset();
 
   const submit = handleSubmit((input) => {
     ask.mutate(input.email);
