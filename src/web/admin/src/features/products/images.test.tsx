@@ -590,6 +590,22 @@ describe('Images section: upload', () => {
     expect(screen.getByLabelText('Описание на снимката (alt текст)')).toHaveValue('');
   });
 
+  it('puts the focus back on the file field after an upload, ready for the next image', async () => {
+    fakeApi([]);
+    await openSection();
+
+    choose(file(100, 'image/png'));
+    typeAlt('Дракон');
+    fireEvent.click(button('Качи снимката'));
+
+    await waitFor(() => {
+      expect(screen.getByRole('status')).toHaveTextContent('Снимката е качена.');
+    });
+    await waitFor(() => {
+      expect(screen.getByLabelText('Файл със снимка')).toHaveFocus();
+    });
+  });
+
   it('leaves the variant out when the image is for the whole product', async () => {
     const api = fakeApi([]);
     await openSection();

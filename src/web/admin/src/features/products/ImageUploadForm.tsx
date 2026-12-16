@@ -67,8 +67,9 @@ export function ImageUploadForm({ product, full }: ImageUploadFormProps) {
     upload.mutate(input, {
       onSuccess: () => {
         setDone(true);
-        // Empties the fields, the chosen file too, for the next image.
-        reset();
+        // Empties the fields, the chosen file too, for the next image. keepFieldsRef keeps the
+        // registered fields: without it reset() drops them and setFocus finds nothing.
+        reset(undefined, { keepFieldsRef: true });
         setFocus('file');
       },
       onError: (error) => {
