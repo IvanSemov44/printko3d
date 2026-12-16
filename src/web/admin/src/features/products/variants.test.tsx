@@ -7,6 +7,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** Makes the server refuse every new variant with this status and code; the rest goes to the fake API. */
+function refuseNewVariant(status: number, code: string) {
+  const fakeFetch = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    init?.method === 'POST' && url.endsWith('/variants')
+      ? Promise.resolve(Response.json({ code }, { status }))
+      : fakeFetch(url, init),
+  );
+}
+
 describe('Variants', () => {
   const WITH_TWO = () =>
     product('alpha', {
@@ -188,6 +198,25 @@ describe('Variants', () => {
       );
     });
     expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
+  });
+
+  it.each([
+    [400, 'validation.failed', 'Данните не са приети. Провери полетата и опитай отново.'],
+    [500, 'server.error', 'Вариантът не се запази. Опитай отново.'],
+  ])('says so above the variant form when the server answers %i', async (status, code, text) => {
+    fakeApi([product('alpha', { name: 'Алфа' })], CATEGORY_LIST);
+    refuseNewVariant(status, code);
+    renderAt('/products/alpha');
+    fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
+
+    type('Артикулен номер (SKU)', 'DRG-1');
+    type('Име на варианта', 'Син');
+    type('Цена (EUR)', '5');
+    type('Наличност (брой)', '1');
+    click('Запази варианта');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.getByRole('form', { name: 'Нов вариант' })).toBeInTheDocument();
   });
 
   it('has no stock field for a made-to-order product, and sends none', async () => {
