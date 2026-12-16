@@ -1,20 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { FormField, type AdminCategory, type AdminProduct } from '@storefront/shared';
-import { useState } from 'react';
-import { useForm, useWatch } from 'react-hook-form';
+import type { AdminCategory, AdminProduct } from '@storefront/shared';
+import { useForm } from 'react-hook-form';
 import { Link } from 'react-router';
 import { StatusBadge } from '../../components/StatusBadge';
-import { message, t } from '../../i18n';
-import { SLUG_MAX_LENGTH, slugFromName } from '../../components/slug';
-import { categoryOptions, isCategoryHidden, stockField } from './productFormFields';
-import { FULFILMENT_KEYS, FULFILMENT_TYPES, STATUS_KEYS, STATUS_TONES } from './productLabels';
-import {
-  NAME_MAX_LENGTH,
-  SEO_DESCRIPTION_MAX_LENGTH,
-  SEO_TITLE_MAX_LENGTH,
-  SHORT_DESCRIPTION_MAX_LENGTH,
-  productSchema,
-} from './productValidation';
+import { t } from '../../i18n';
+import { ProductFulfilmentFields } from './ProductFulfilmentFields';
+import { ProductMainFields } from './ProductMainFields';
+import { ProductSeoFields } from './ProductSeoFields';
+import { STATUS_KEYS, STATUS_TONES } from './productLabels';
+import { productSchema } from './productValidation';
 import { useProductSubmit } from './useProductSubmit';
 
 export interface ProductFormProps {
@@ -59,20 +53,6 @@ export function ProductForm({ product, categories, onReload }: ProductFormProps)
     reValidateMode: 'onSubmit',
     shouldFocusError: false,
   });
-  const [categoryId, slug, fulfilmentType] = useWatch({
-    control,
-    name: ['categoryId', 'slug', 'fulfilmentType'],
-  });
-  // The slug follows the name only for a new product, and only until the administrator edits it.
-  const [slugEdited, setSlugEdited] = useState(isEdit);
-
-  const needsStock = stockVariantIds.length > 0 && fulfilmentType === 'InStock';
-  const clearsStock =
-    product?.fulfilmentType === 'InStock' &&
-    fulfilmentType === 'MadeToOrder' &&
-    variants.length > 0;
-  const slugChangeBreaksLinks = product?.status === 'Published' && slug !== product.slug;
-  const options = categoryOptions(categories);
   const { onSubmit, formError, conflict, isPending } = useProductSubmit({
     product,
     stockVariantIds,
@@ -109,209 +89,22 @@ export function ProductForm({ product, categories, onReload }: ProductFormProps)
         </p>
       ) : null}
 
-      <FormField
-        id="product-category"
-        name="categoryId"
-        label={t('products.form.category')}
-        hint={
-          isCategoryHidden(categories, categoryId) ? t('products.form.inactiveCategory') : undefined
-        }
-        error={message(errors.categoryId)}
-      >
-        {(control) => (
-          <select {...control} {...register('categoryId')}>
-            <option value="">{t('products.form.chooseCategory')}</option>
-            {options.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        )}
-      </FormField>
-
-      <FormField
-        id="product-name"
-        name="name"
-        label={t('products.form.name')}
-        error={message(errors.name)}
-      >
-        {(control) => (
-          <input
-            {...control}
-            {...register('name', {
-              onChange: (event: { target: { value: string } }) => {
-                if (!slugEdited) {
-                  setValue('slug', slugFromName(event.target.value));
-                }
-              },
-            })}
-            type="text"
-            autoComplete="off"
-            maxLength={NAME_MAX_LENGTH + 50}
-          />
-        )}
-      </FormField>
-
-      <FormField
-        id="product-slug"
-        name="slug"
-        label={t('products.form.slug')}
-        hint={
-          slugChangeBreaksLinks
-            ? t('products.form.slugPublishedWarning')
-            : isEdit
-              ? t('products.form.slugHintEdit')
-              : t('products.form.slugHint')
-        }
-        error={message(errors.slug)}
-      >
-        {(control) => (
-          <input
-            {...control}
-            {...register('slug', {
-              onChange: () => {
-                setSlugEdited(true);
-              },
-            })}
-            type="text"
-            autoComplete="off"
-            autoCapitalize="none"
-            spellCheck={false}
-            maxLength={SLUG_MAX_LENGTH + 50}
-          />
-        )}
-      </FormField>
-
-      <FormField
-        id="product-short-description"
-        name="shortDescription"
-        label={t('products.form.shortDescription')}
-        hint={t('products.form.shortDescriptionHint')}
-        error={message(errors.shortDescription)}
-      >
-        {(control) => (
-          <textarea
-            {...control}
-            {...register('shortDescription')}
-            rows={2}
-            maxLength={SHORT_DESCRIPTION_MAX_LENGTH + 100}
-          />
-        )}
-      </FormField>
-
-      <FormField
-        id="product-description"
-        name="description"
-        label={t('products.form.description')}
-        error={message(errors.description)}
-      >
-        {(control) => <textarea {...control} {...register('description')} rows={6} />}
-      </FormField>
-
-      <FormField
-        id="product-fulfilment"
-        name="fulfilmentType"
-        label={t('products.form.fulfilmentType')}
-        hint={
-          needsStock
-            ? t('products.form.toInStockHint')
-            : clearsStock
-              ? t('products.form.toMadeToOrderHint')
-              : undefined
-        }
-        error={message(errors.fulfilmentType)}
-      >
-        {(control) => (
-          <select {...control} {...register('fulfilmentType')}>
-            {FULFILMENT_TYPES.map((type) => (
-              <option key={type} value={type}>
-                {type === 'InStock'
-                  ? t('products.form.fulfilmentInStock')
-                  : t('products.form.fulfilmentMadeToOrder')}
-              </option>
-            ))}
-          </select>
-        )}
-      </FormField>
-      <p className="visually-hidden">{t(FULFILMENT_KEYS[fulfilmentType])}</p>
-
-      {fulfilmentType === 'MadeToOrder' ? (
-        <FormField
-          id="product-lead-time"
-          name="leadTimeDays"
-          label={t('products.form.leadTimeDays')}
-          hint={t('products.form.leadTimeHint')}
-          error={message(errors.leadTimeDays)}
-        >
-          {(control) => (
-            <input
-              {...control}
-              {...register('leadTimeDays')}
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-            />
-          )}
-        </FormField>
-      ) : null}
-
-      {needsStock
-        ? variants.map((variant) => (
-            <FormField
-              key={variant.id}
-              id={`product-variant-stock-${variant.id}`}
-              name={stockField(variant.id)}
-              label={t('products.form.variantStock', { name: variant.name })}
-              error={message(errors.variantStock?.[variant.id])}
-            >
-              {(control) => (
-                <input
-                  {...control}
-                  {...register(stockField(variant.id))}
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                />
-              )}
-            </FormField>
-          ))
-        : null}
-
-      <FormField
-        id="product-seo-title"
-        name="seoTitle"
-        label={t('products.form.seoTitle')}
-        hint={t('products.form.seoTitleHint')}
-        error={message(errors.seoTitle)}
-      >
-        {(control) => (
-          <input
-            {...control}
-            {...register('seoTitle')}
-            type="text"
-            autoComplete="off"
-            maxLength={SEO_TITLE_MAX_LENGTH + 50}
-          />
-        )}
-      </FormField>
-
-      <FormField
-        id="product-seo-description"
-        name="seoDescription"
-        label={t('products.form.seoDescription')}
-        hint={t('products.form.seoDescriptionHint')}
-        error={message(errors.seoDescription)}
-      >
-        {(control) => (
-          <textarea
-            {...control}
-            {...register('seoDescription')}
-            rows={3}
-            maxLength={SEO_DESCRIPTION_MAX_LENGTH + 100}
-          />
-        )}
-      </FormField>
+      <ProductMainFields
+        product={product}
+        categories={categories}
+        register={register}
+        errors={errors}
+        control={control}
+        setValue={setValue}
+      />
+      <ProductFulfilmentFields
+        product={product}
+        stockVariantIds={stockVariantIds}
+        register={register}
+        errors={errors}
+        control={control}
+      />
+      <ProductSeoFields register={register} errors={errors} />
 
       <div className="form-actions">
         <button type="submit" disabled={isPending}>
