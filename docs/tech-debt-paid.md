@@ -2,6 +2,12 @@
 
 Архив на платения дълг от [tech-debt.md](tech-debt.md), най-новото отгоре. Тук редове не се променят; нов платен ред се добавя най-отгоре, с номера на задачата.
 
+Задача 39c (D77):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D77 | Магазинът не спазваше F10, а таблицата във `frontend.md` пишеше „Да“: шест компонента викаха `useMutation` или `useQuery` направо с функция от `@storefront/shared` (`ConfirmEmailPage`, `ForgotPasswordPage`, `ResetPasswordPage`, `ExternalConnections`, `TestPaymentPage`, `MyOrderPage`), а при плащането се намериха още два, които редът не назоваваше (`AccountOrdersPage`, `AccountOrderPage`). Частта за F17 и F19 беше платена в задача 35 | Заявките са в hooks на функционалността: `useConfirmEmail`, `useRequestPasswordReset`, `useResetPassword` в `useAccountMutations.ts`; `useConnectProvider` в `useExternalProviders.ts`; `useMyOrders` и `useMyOrder` в нов `account/useMyOrders.ts` (същите ключове под `CUSTOMER_KEY`); `useCompleteTestPayment` в `checkout/usePayment.ts`; `useFindOrder` и `useOrderByToken` в нов `orders/useOrderLookup.ts`. Тестовете са същите (магазин 565). „Днес“ на F10 е „Да“ след `grep`, който не намира `useQuery` или `useMutation` в компонент на двете приложения |
+
 Задача 39b (D90):
 
 | №   | Какво беше | Как е платено |

@@ -40,6 +40,7 @@
 **39c: магазинът вика API през hooks (D77)**
 
 - Шестте компонента не внасят `useMutation` и `useQuery` от `@tanstack/react-query` и не викат функции на API от `@storefront/shared` направо. Заявките са в hooks на функционалността: за `account/` до `useAccountMutations.ts` (или в нов `use…` файл, ако той мине 250 реда); за `TestPaymentPage` в `usePayment.ts`; за `MyOrderPage` в `orders/useOrderLookup.ts` или подобен.
+- При плащането се намериха още два компонента със същото нарушение, които D77 не назоваваше: `AccountOrdersPage` и `AccountOrderPage` (`useQuery` направо). Те са в `account/useMyOrders.ts`.
 - Тестовете на тези екрани минават без промяна на очакванията (R8).
 - Колоната „Днес“ на F10 във `frontend.md` е „Да“ след проверка с `grep` (капан 26); D77 е платен.
 
