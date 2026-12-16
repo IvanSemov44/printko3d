@@ -41,8 +41,12 @@ const FIELD_ORDER = [
 
 /** The errors of the server that belong next to a field. */
 const SERVER_FIELD_ERRORS = {
-  'product.slug_taken': { field: 'slug', message: 'products.error.slugTaken' },
-  'product.category_not_found': { field: 'categoryId', message: 'products.error.categoryNotFound' },
+  'product.slug_taken': { status: 409, field: 'slug', message: 'products.error.slugTaken' },
+  'product.category_not_found': {
+    status: 404,
+    field: 'categoryId',
+    message: 'products.error.categoryNotFound',
+  },
 } as const;
 
 /**

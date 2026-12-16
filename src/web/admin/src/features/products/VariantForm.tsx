@@ -25,7 +25,7 @@ const { read, showServerFieldError } = formMessages;
 
 /** The errors of the server that belong next to a field. */
 const SERVER_FIELD_ERRORS = {
-  'variant.sku_taken': { field: 'sku', message: 'variants.error.skuTaken' },
+  'variant.sku_taken': { status: 409, field: 'sku', message: 'variants.error.skuTaken' },
 } as const;
 
 /** The translated message of a field, or undefined when the field has no error. */

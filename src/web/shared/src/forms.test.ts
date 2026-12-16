@@ -51,14 +51,14 @@ describe('key and read', () => {
 
 describe('showServerFieldError', () => {
   const codes = {
-    'account.email_taken': { field: 'email', message: key('form.error.emailTaken') },
+    'account.email_taken': { status: 409, field: 'email', message: key('form.error.emailTaken') },
   } as const;
 
-  it('puts an error of the server with a known code next to its field, with the focus there', () => {
+  it('puts an error of the server with a known code and its status next to its field, with the focus there', () => {
     const setError = vi.fn();
 
     const shown = showServerFieldError<SignUp>(
-      new ApiError(400, 'account.email_taken'),
+      new ApiError(409, 'account.email_taken'),
       setError,
       codes,
     );
@@ -73,6 +73,7 @@ describe('showServerFieldError', () => {
 
   it.each([
     ['an unknown code', new ApiError(400, 'account.something_else')],
+    ['a known code with another status', new ApiError(400, 'account.email_taken')],
     ['no code', new ApiError(500, null)],
     ['an error that is not of the API', new TypeError('Failed to fetch')],
     ['nothing', undefined],

@@ -13,8 +13,12 @@ const { read, showServerFieldError } = formMessages;
 
 /** The errors of the server that belong next to a field. */
 const SERVER_FIELD_ERRORS = {
-  'category.slug_taken': { field: 'slug', message: 'categories.error.slugTaken' },
-  'category.parent_not_found': { field: 'parentId', message: 'categories.error.parentNotFound' },
+  'category.slug_taken': { status: 409, field: 'slug', message: 'categories.error.slugTaken' },
+  'category.parent_not_found': {
+    status: 404,
+    field: 'parentId',
+    message: 'categories.error.parentNotFound',
+  },
 } as const;
 
 /** The translated message of a field, or undefined when the field has no error. */
