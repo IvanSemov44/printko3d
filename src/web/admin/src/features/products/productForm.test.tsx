@@ -7,6 +7,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** The server refuses a new product with this status and code; every other request goes to the fake API. */
+function refuseNewProduct(status: number, code: string) {
+  const fakeFetch = globalThis.fetch;
+  vi.stubGlobal('fetch', (url: string, init?: RequestInit) =>
+    init?.method === 'POST' && url === PRODUCTS
+      ? Promise.resolve(Response.json({ code }, { status }))
+      : fakeFetch(url, init),
+  );
+}
+
 describe('Product form', () => {
   it('shows the problems next to their fields, moves the focus to the first one and sends nothing', async () => {
     const api = fakeApi([], CATEGORY_LIST);
@@ -103,6 +113,42 @@ describe('Product form', () => {
     });
     expect(screen.getByLabelText('Адрес (слъг)')).toHaveFocus();
     expect(screen.getByLabelText('Адрес (слъг)')).toBeInvalid();
+  });
+
+  it('puts "this category no longer exists" next to the category field', async () => {
+    fakeApi([], CATEGORY_LIST);
+    refuseNewProduct(404, 'product.category_not_found');
+    renderAt('/products/new');
+    await screen.findByLabelText('Име');
+    type('Категория', 'figures');
+    type('Име', 'Дракон');
+
+    click('Запази');
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Категория')).toHaveAccessibleDescription(
+        'Тази категория вече не съществува. Избери друга.',
+      );
+    });
+    expect(screen.getByLabelText('Категория')).toHaveFocus();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [400, 'validation.failed', 'Данните не са приети. Провери полетата и опитай отново.'],
+    [500, 'server.error', 'Продуктът не се запази. Опитай отново.'],
+  ])('says so above the form when the server answers %i', async (status, code, text) => {
+    fakeApi([], CATEGORY_LIST);
+    refuseNewProduct(status, code);
+    renderAt('/products/new');
+    await screen.findByLabelText('Име');
+    type('Категория', 'figures');
+    type('Име', 'Дракон');
+
+    click('Запази');
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(text);
+    expect(screen.getByTestId('location')).toHaveTextContent('/products/new');
   });
 
   it('warns that a product in an inactive category is not shown in the shop', async () => {
