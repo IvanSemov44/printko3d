@@ -129,3 +129,6 @@ export function variantSchema(context: VariantContext) {
       };
     });
 }
+
+/** What the variant form holds while the administrator types. */
+export type VariantFormValues = z.input<ReturnType<typeof variantSchema>>;

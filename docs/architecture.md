@@ -103,7 +103,7 @@
 | Добавя админ адрес           | Метод в контролер, DTO в `Application/Catalog/Queries`, `ProducesResponseType`, тест за `401` и `403`, обновен `openapi.json` и типове      |
 | Променя схемата              | Обект в `Domain`, конфигурация, миграция, обновен `docs/database-schema.md` и интеграционен тест на ограничението                           |
 | Добавя екран в панела        | Папка в `admin/src/features/<име>`, текстове в `locales/bg.json`, маршрут в `SignedIn`, тест на поведението                                 |
-| Правя форма                  | `useForm` със zod схема в `*Validation.ts` и `FormField` за всяко поле (F16–F19, [0040](decisions/0040-forms-react-hook-form-zod.md)); образец `CategoryFormPage.tsx` |
+| Правя форма                  | `useForm` със zod схема в `*Validation.ts` и `FormField` за всяко поле (F16–F19, [0040](decisions/0040-forms-react-hook-form-zod.md)); образец `CategoryForm.tsx` и записът в `useCategorySubmit.ts` |
 | Записвам отклонение или дълг | Ред в [tech-debt.md](tech-debt.md); ако променя правило, решение в `docs/decisions`                                                         |
 | Правя цяла функционалност    | Ред на работа в [new-feature.md](handbook/new-feature.md)                                                                                   |
 | Чистя или деля голям файл    | [refactoring.md](handbook/refactoring.md) и границите за размер във [frontend.md](handbook/frontend.md) и [backend.md](handbook/backend.md) |

@@ -423,6 +423,24 @@ describe('settings screen', () => {
       );
     });
 
+    it('says the server did not take the data when it rejects no field of the form', async () => {
+      fakeApi({
+        reject: Response.json(
+          { code: 'validation.failed', errors: { somethingElse: ['x'] } },
+          { status: 400 },
+        ),
+      });
+      renderPage();
+      await loaded();
+
+      submit();
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Сървърът не прие данните. Провери полетата и опитай отново.',
+      );
+      expect(screen.getByLabelText('Имейл за контакт')).not.toHaveAttribute('aria-invalid', 'true');
+    });
+
     it('says the save failed for any other answer, and keeps what was typed', async () => {
       fakeApi({ reject: Response.json({}, { status: 500 }) });
       renderPage();

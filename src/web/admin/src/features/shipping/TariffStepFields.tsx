@@ -1,15 +1,7 @@
 import type { FieldError, UseFormRegister } from 'react-hook-form';
 import { FormField } from '@storefront/shared';
-import { formMessages, t } from '../../i18n';
+import { message, t } from '../../i18n';
 import type { TariffFormValues } from './shippingValidation';
-
-const { read } = formMessages;
-
-/** The translated message of a field, or undefined when the field has no error. */
-function message(error: FieldError | undefined): string | undefined {
-  const key = read(error);
-  return key === undefined ? undefined : t(key);
-}
 
 /** The field of the step at `index`. The lint rule keeps numbers out of template strings, so the path is joined. */
 function stepField(index: number, field: 'weight' | 'price') {

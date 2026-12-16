@@ -1,14 +1,9 @@
-import {
-  ApiError,
-  IMAGE_MAX_COUNT,
-  imageUrl,
-  type AdminImage,
-  type AdminProduct,
-} from '@storefront/shared';
+import { ApiError, IMAGE_MAX_COUNT, type AdminImage, type AdminProduct } from '@storefront/shared';
 import { useEffect, useRef, useState } from 'react';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { t, type MessageKey } from '../../i18n';
 import { ImageEditForm } from './ImageEditForm';
+import { ImageRow, type Direction } from './ImageRow';
 import { ImageUploadForm } from './ImageUploadForm';
 import { useDeleteImage, useImageBaseUrl, useMoveImage, useSetPrimaryImage } from './useProducts';
 
@@ -16,136 +11,6 @@ function messageForActionError(error: Error): MessageKey {
   return error instanceof ApiError && error.status === 404
     ? 'images.error.notFound'
     : 'images.error.actionFailed';
-}
-
-type Direction = 'Up' | 'Down';
-
-/** The picture of one image, or a box with the same size when there is no address or the file does not load. */
-function ImageThumb({ url, alt }: { url: string | null; alt: string }) {
-  const [failed, setFailed] = useState(false);
-  if (url === null || failed) {
-    return (
-      <div className="image-thumb image-placeholder" role="img" aria-label={alt}>
-        <span aria-hidden="true">{t('images.noPreview')}</span>
-      </div>
-    );
-  }
-  return (
-    <img
-      className="image-thumb"
-      src={url}
-      alt={alt}
-      width={96}
-      height={96}
-      loading="lazy"
-      onError={() => {
-        setFailed(true);
-      }}
-    />
-  );
-}
-
-interface RowProps {
-  image: AdminImage;
-  product: AdminProduct;
-  imageBaseUrl: string | null;
-  position: number;
-  count: number;
-  busy: boolean;
-  onMove: (image: AdminImage, direction: Direction) => void;
-  onPrimary: (image: AdminImage) => void;
-  onEdit: (image: AdminImage) => void;
-  onDelete: (image: AdminImage) => void;
-}
-
-function ImageRow({
-  image,
-  product,
-  imageBaseUrl,
-  position,
-  count,
-  busy,
-  onMove,
-  onPrimary,
-  onEdit,
-  onDelete,
-}: RowProps) {
-  const alt = { alt: image.altText };
-  const variant = image.variantId
-    ? product.variants.find((candidate) => candidate.id === image.variantId)
-    : undefined;
-
-  return (
-    <div className={image.isPrimary ? 'category-row image-row primary' : 'category-row image-row'}>
-      <ImageThumb url={imageUrl(imageBaseUrl, image.storageKey)} alt={image.altText} />
-      <div className="category-info">
-        <strong>{image.altText}</strong>
-        {image.isPrimary ? <span className="badge">{t('images.primary')}</span> : null}
-        <span className="category-meta">
-          {variant ? t('images.forVariant', { name: variant.name }) : t('images.wholeProduct')}
-        </span>
-      </div>
-      <div className="category-actions">
-        <button
-          type="button"
-          id={`image-${image.id}-Up`}
-          className="secondary"
-          aria-label={t('images.moveUp', alt)}
-          disabled={busy || position <= 0}
-          onClick={() => {
-            onMove(image, 'Up');
-          }}
-        >
-          ↑
-        </button>
-        <button
-          type="button"
-          id={`image-${image.id}-Down`}
-          className="secondary"
-          aria-label={t('images.moveDown', alt)}
-          disabled={busy || position >= count - 1}
-          onClick={() => {
-            onMove(image, 'Down');
-          }}
-        >
-          ↓
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          aria-label={t('images.setPrimary', alt)}
-          disabled={busy || image.isPrimary}
-          onClick={() => {
-            onPrimary(image);
-          }}
-        >
-          {t('images.setPrimaryShort')}
-        </button>
-        <button
-          type="button"
-          className="secondary"
-          aria-label={t('images.edit', alt)}
-          disabled={busy}
-          onClick={() => {
-            onEdit(image);
-          }}
-        >
-          {t('images.editShort')}
-        </button>
-        <button
-          type="button"
-          className="danger"
-          aria-label={t('images.delete', alt)}
-          disabled={busy}
-          onClick={() => {
-            onDelete(image);
-          }}
-        >
-          {t('images.deleteShort')}
-        </button>
-      </div>
-    </div>
-  );
 }
 
 export interface ImagesSectionProps {

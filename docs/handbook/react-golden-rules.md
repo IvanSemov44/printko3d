@@ -124,7 +124,7 @@ function Page() {
 }
 ```
 
-**Образец:** `CategoryForm` и `CategoryFormPage` в един файл. **Днес:** Да.
+**Образец:** `ImageThumb` и `ImageRow` в `ImageRow.tsx`. **Днес:** Да.
 
 ### RC5. Само именувани експорти
 
@@ -199,7 +199,7 @@ type Upload =
 
 Заявките на TanStack Query вече са такова обединение (`status`: `pending`, `error`, `success`), затова за тях се ползва неговото, не се прави второ.
 
-**Образец:** `status` на заявките на TanStack Query. **Днес:** при преглед; `SettingsPage.tsx` държи `conflict`, `saved` и `formError` като отделни състояния и е кандидат за проверка при делене (D21).
+**Образец:** `status` на заявките на TanStack Query. **Днес:** при преглед; `useSettingsSubmit.ts` държи `conflict`, `saved` и `formError` като отделни състояния и е кандидат за проверка.
 
 ## 3. `useEffect`
 

@@ -10,3 +10,9 @@ export const t = createTranslator<MessageKey>(bg);
  * not a key shows the general error of a field.
  */
 export const formMessages = createFormMessages<MessageKey>(bg, 'form.error.invalid');
+
+/** The translated message of a field, or undefined when the field has no error. */
+export function message(error: { readonly message?: string } | undefined): string | undefined {
+  const key = formMessages.read(error);
+  return key === undefined ? undefined : t(key);
+}
