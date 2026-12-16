@@ -1,52 +1,16 @@
-import { formatMoney, type AdminProductListItem, type ProductStatus } from '@storefront/shared';
+import { formatMoney, type AdminProductListItem } from '@storefront/shared';
 import { Link, useSearchParams } from 'react-router';
 import { t } from '../../i18n';
 import { useAdminCategories } from '../../components/useAdminCategories';
-import { FULFILMENT_KEYS, PRODUCT_STATUSES, STATUS_KEYS, STATUS_TONES } from './productLabels';
-import { parseWholeNumber } from './productValidation';
+import { FULFILMENT_KEYS, STATUS_KEYS, STATUS_TONES } from './productLabels';
 import { DataTable } from '../../components/DataTable';
 import { StatusBadge } from '../../components/StatusBadge';
 import { useStoreMoney } from '../../components/useStoreMoney';
 import { useAdminProducts } from './useProducts';
+import { ProductFilters } from './ProductFilters';
+import { hasFilters, readFilters, writeFilters, type Filters } from './productListFilters';
 
 const PAGE_SIZE = 20;
-const SEARCH_MAX_LENGTH = 100;
-
-interface Filters {
-  status: ProductStatus | undefined;
-  categoryId: string;
-  search: string;
-  page: number;
-}
-
-/** The filters live in the address, so a reload, the back button and a copied link keep them. Bad values are ignored. */
-function readFilters(params: URLSearchParams): Filters {
-  const status = PRODUCT_STATUSES.find((item) => item === params.get('status'));
-  const page = parseWholeNumber(params.get('page') ?? '');
-  return {
-    status,
-    categoryId: params.get('categoryId') ?? '',
-    search: (params.get('search') ?? '').slice(0, SEARCH_MAX_LENGTH),
-    page: page === null || page < 1 ? 1 : page,
-  };
-}
-
-function writeFilters(filters: Filters): URLSearchParams {
-  const params = new URLSearchParams();
-  if (filters.status) {
-    params.set('status', filters.status);
-  }
-  if (filters.categoryId !== '') {
-    params.set('categoryId', filters.categoryId);
-  }
-  if (filters.search !== '') {
-    params.set('search', filters.search);
-  }
-  if (filters.page > 1) {
-    params.set('page', String(filters.page));
-  }
-  return params;
-}
 
 function ProductRow({
   product,
@@ -107,9 +71,6 @@ export function ProductListPage() {
     setParams(writeFilters({ ...filters, page: 1, ...changes }));
   }
 
-  const hasFilters =
-    filters.status !== undefined || filters.categoryId !== '' || filters.search !== '';
-
   if (products.isPending || money.isPending) {
     return <p role="status">{t('products.loading')}</p>;
   }
@@ -145,82 +106,17 @@ export function ProductListPage() {
         </Link>
       </div>
 
-      <div className="filters" role="group" aria-label={t('products.filters.label')}>
-        <div className="field">
-          <label htmlFor="filter-status">{t('products.filters.status')}</label>
-          <select
-            id="filter-status"
-            value={filters.status ?? ''}
-            onChange={(event) => {
-              change({ status: PRODUCT_STATUSES.find((item) => item === event.target.value) });
-            }}
-          >
-            <option value="">{t('products.filters.allStatuses')}</option>
-            {PRODUCT_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {t(STATUS_KEYS[status])}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="field">
-          <label htmlFor="filter-category">{t('products.filters.category')}</label>
-          <select
-            id="filter-category"
-            value={filters.categoryId}
-            onChange={(event) => {
-              change({ categoryId: event.target.value });
-            }}
-          >
-            <option value="">{t('products.filters.allCategories')}</option>
-            {(categories.data ?? []).map((category) => (
-              <option key={category.id} value={category.id}>
-                {category.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* The key starts the form again when the search in the address changes, for example after "Clear". */}
-        <form
-          key={filters.search}
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const input = event.currentTarget.elements.namedItem('search');
-            change({ search: input instanceof HTMLInputElement ? input.value.trim() : '' });
-          }}
-        >
-          <div className="field">
-            <label htmlFor="filter-search">{t('products.filters.search')}</label>
-            <input
-              id="filter-search"
-              name="search"
-              type="search"
-              autoComplete="off"
-              maxLength={SEARCH_MAX_LENGTH}
-              defaultValue={filters.search}
-            />
-          </div>
-          <button type="submit">{t('products.filters.searchButton')}</button>
-        </form>
-
-        {hasFilters ? (
-          <button
-            type="button"
-            className="secondary"
-            onClick={() => {
-              setParams(new URLSearchParams());
-            }}
-          >
-            {t('products.filters.clear')}
-          </button>
-        ) : null}
-      </div>
+      <ProductFilters
+        filters={filters}
+        categories={categories.data ?? []}
+        onChange={change}
+        onClear={() => {
+          setParams(new URLSearchParams());
+        }}
+      />
 
       {page.items.length === 0 ? (
-        <p>{hasFilters ? t('products.empty') : t('products.emptyAll')}</p>
+        <p>{hasFilters(filters) ? t('products.empty') : t('products.emptyAll')}</p>
       ) : (
         <DataTable caption={t('products.table.caption')}>
           <thead>
