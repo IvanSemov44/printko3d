@@ -11,7 +11,10 @@ export interface FieldControlProps {
 export interface FormFieldProps {
   /** The id of the control. The hint and the error get `${id}-hint` and `${id}-error`. */
   id: string;
-  /** The name of the control: the form focuses the first invalid field by it. */
+  /**
+   * The name of the control element. A field of react-hook-form spreads `register(...)` after the control props, so the
+   * registered name wins: that name, not this one, is what the form checks and focuses.
+   */
   name: string;
   label: string;
   hint?: string | undefined;

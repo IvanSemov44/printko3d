@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 import { formMessages, type MessageKey } from '../../i18n';
-import {
-  categorySchema,
-  DESCRIPTION_MAX_LENGTH,
-  NAME_MAX_LENGTH,
-  type CategoryFormValues,
-} from './categoryValidation';
+import { categorySchema, DESCRIPTION_MAX_LENGTH, NAME_MAX_LENGTH } from './categoryValidation';
+
+/** What the form holds: the input of the schema. */
+type CategoryFormValues = z.input<typeof categorySchema>;
 
 type CategoryField = keyof CategoryFormValues;
 type TextValues = Pick<CategoryFormValues, 'name' | 'slug' | 'description' | 'sortOrder'>;

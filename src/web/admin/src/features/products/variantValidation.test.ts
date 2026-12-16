@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { z } from 'zod';
 import type { VariantInput } from '@storefront/shared';
 import { formMessages, type MessageKey } from '../../i18n';
 import {
@@ -6,8 +7,10 @@ import {
   parseAttributes,
   variantSchema,
   type VariantContext,
-  type VariantFormValues,
 } from './variantValidation';
+
+/** What the form holds: the input of the schema. */
+type VariantFormValues = z.input<ReturnType<typeof variantSchema>>;
 
 type VariantErrors = Partial<Record<keyof VariantFormValues, MessageKey>>;
 

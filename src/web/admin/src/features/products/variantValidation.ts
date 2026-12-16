@@ -129,5 +129,3 @@ export function variantSchema(context: VariantContext) {
       };
     });
 }
-
-export type VariantFormValues = z.input<ReturnType<typeof variantSchema>>;

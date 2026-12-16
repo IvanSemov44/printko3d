@@ -20,7 +20,10 @@ const PHONE_FORMAT = /^[0-9 +\-()]+$/;
 
 export type SettingsFieldName = Exclude<keyof SettingsFormValues, 'isDemo'>;
 
-/** The order of the fields on the screen: the first invalid one gets the focus. */
+/**
+ * The order of the fields on the screen, for the fields the server refused: the first of them gets the focus. The check in the
+ * browser does not use it; react-hook-form focuses by the order the fields are registered in, which is the order of the form.
+ */
 export const SETTINGS_FIELD_ORDER: readonly SettingsFieldName[] = [
   'storeName',
   'defaultCurrency',

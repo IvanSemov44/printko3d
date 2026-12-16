@@ -39,5 +39,3 @@ export const categorySchema = z.object({
     .transform(Number),
   isActive: z.boolean(),
 });
-
-export type CategoryFormValues = z.input<typeof categorySchema>;
