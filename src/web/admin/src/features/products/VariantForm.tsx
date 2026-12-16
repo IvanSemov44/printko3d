@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
-  ApiError,
   currencyFractionDigits,
   formatMoneyInput,
   FormField,
@@ -8,11 +7,10 @@ import {
   type AdminVariant,
   type StoreMoneySettings,
 } from '@storefront/shared';
-
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
-import { formMessages, message, t, type MessageKey } from '../../i18n';
-import { useAddVariant, useUpdateVariant } from './useProducts';
+import { message, t } from '../../i18n';
+import { useVariantSubmit } from './useVariantSubmit';
 import {
   ATTRIBUTE_NAME_MAX_LENGTH,
   SKU_MAX_LENGTH,
@@ -20,13 +18,6 @@ import {
   formatAttributes,
   variantSchema,
 } from './variantValidation';
-
-const { showServerFieldError } = formMessages;
-
-/** The errors of the server that belong next to a field. */
-const SERVER_FIELD_ERRORS = {
-  'variant.sku_taken': { status: 409, field: 'sku', message: 'variants.error.skuTaken' },
-} as const;
 
 export interface VariantFormProps {
   product: AdminProduct;
@@ -40,9 +31,6 @@ export interface VariantFormProps {
 
 /** Adds a variant, or edits one. Prices are typed in the main unit of the shop currency and sent in the smallest one. */
 export function VariantForm({ product, variant, money, nextSortOrder, onDone }: VariantFormProps) {
-  const add = useAddVariant(product.id);
-  const update = useUpdateVariant(product.id);
-  const save = variant ? update : add;
   const fractionDigits = currencyFractionDigits(money.currency, money.locale);
   const isInStock = product.fulfilmentType === 'InStock';
 
@@ -71,43 +59,22 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
     },
     reValidateMode: 'onSubmit',
   });
-  const [formError, setFormError] = useState<MessageKey | null>(null);
+  const { onSubmit, formError, isPending } = useVariantSubmit({
+    productId: product.id,
+    variant,
+    nextSortOrder,
+    onDone,
+    handleSubmit,
+    setError,
+  });
 
   // The form opens with the focus on its first field.
   useEffect(() => {
     setFocus('sku');
   }, [setFocus]);
 
-  function handleError(error: Error) {
-    if (showServerFieldError(error, setError, SERVER_FIELD_ERRORS)) {
-      return;
-    }
-    if (error instanceof ApiError && error.status === 400) {
-      setFormError('variants.error.rejected');
-    } else {
-      setFormError('variants.error.saveFailed');
-    }
-  }
-
-  const submit = handleSubmit((input) => {
-    const callbacks = { onSuccess: onDone, onError: handleError };
-    if (variant) {
-      update.mutate({ variantId: variant.id, input }, callbacks);
-    } else {
-      add.mutate({ input, sortOrder: nextSortOrder }, callbacks);
-    }
-  });
-
   return (
-    <form
-      onSubmit={(event) => {
-        setFormError(null);
-        void submit(event);
-      }}
-      noValidate
-      aria-labelledby="variant-form-title"
-      className="section"
-    >
+    <form onSubmit={onSubmit} noValidate aria-labelledby="variant-form-title" className="section">
       <h3 id="variant-form-title">
         {variant ? t('variants.editTitle', { name: variant.name }) : t('variants.newTitle')}
       </h3>
@@ -246,8 +213,8 @@ export function VariantForm({ product, variant, money, nextSortOrder, onDone }: 
       </FormField>
 
       <div className="form-actions">
-        <button type="submit" disabled={save.isPending}>
-          {save.isPending ? t('variants.form.saving') : t('variants.form.save')}
+        <button type="submit" disabled={isPending}>
+          {isPending ? t('variants.form.saving') : t('variants.form.save')}
         </button>
         <button type="button" className="secondary" onClick={onDone}>
           {t('variants.form.cancel')}
