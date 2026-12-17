@@ -28,7 +28,7 @@
 
 ### Следващи
 
-Няма редове с насрочена задача. D53, D54 и D61 са платени в задача [34d](tasks/34d-query-style-decision.md) ([tech-debt-paid.md](tech-debt-paid.md)).
+Няма редове с насрочена задача. D53, D54 и D61 са платени в задача [34d](tasks/archive/34d-query-style-decision.md) ([tech-debt-paid.md](tech-debt-paid.md)).
 
 ### Когато задача пипа файла
 
