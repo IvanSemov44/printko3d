@@ -1,5 +1,6 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
@@ -67,9 +68,10 @@ function renderApp() {
 }
 
 async function fillAndSubmit(email: string, password: string) {
-  fireEvent.change(await screen.findByLabelText('Имейл'), { target: { value: email } });
-  fireEvent.change(screen.getByLabelText('Парола'), { target: { value: password } });
-  fireEvent.click(screen.getByRole('button', { name: 'Влез' }));
+  const user = userEvent.setup();
+  await user.type(await screen.findByLabelText('Имейл'), email);
+  await user.type(screen.getByLabelText('Парола'), password);
+  await user.click(screen.getByRole('button', { name: 'Влез' }));
 }
 
 /** The request body as text; the requests of these tests always carry a JSON string. */
@@ -155,11 +157,12 @@ describe('Admin panel', () => {
     });
 
     it('is not sent anywhere when the form is empty, and sees what is missing next to each field', async () => {
+      const user = userEvent.setup();
       const fetchMock = stubApi({});
       renderApp();
       await screen.findByLabelText('Имейл');
 
-      fireEvent.click(screen.getByRole('button', { name: 'Влез' }));
+      await user.click(screen.getByRole('button', { name: 'Влез' }));
 
       const email = screen.getByLabelText('Имейл');
       const password = screen.getByLabelText('Парола');
@@ -196,9 +199,10 @@ describe('Admin panel', () => {
     });
 
     it('is signed out by the button and sees only the form again', async () => {
+      const user = userEvent.setup();
       const fetchMock = stubApi({ me: () => Response.json(ADMIN) });
       renderApp();
-      fireEvent.click(await screen.findByRole('button', { name: 'Изход' }));
+      await user.click(await screen.findByRole('button', { name: 'Изход' }));
 
       expect(await screen.findByLabelText('Парола')).toBeInTheDocument();
       expect(screen.queryByText(ADMIN.email)).not.toBeInTheDocument();
@@ -208,27 +212,30 @@ describe('Admin panel', () => {
     });
 
     it('stays signed in and is told so when the sign-out fails', async () => {
+      const user = userEvent.setup();
       stubApi({ me: () => Response.json(ADMIN), logout: () => problem(500, 'x') });
       renderApp();
-      fireEvent.click(await screen.findByRole('button', { name: 'Изход' }));
+      await user.click(await screen.findByRole('button', { name: 'Изход' }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Изходът не успя');
       expect(screen.getByText(ADMIN.email)).toBeInTheDocument();
     });
 
     it('is shown the form when the session turns out to be already gone while signing out (401)', async () => {
+      const user = userEvent.setup();
       stubApi({
         me: () => Response.json(ADMIN),
         logout: () => new Response(null, { status: 401 }),
       });
       renderApp();
-      fireEvent.click(await screen.findByRole('button', { name: 'Изход' }));
+      await user.click(await screen.findByRole('button', { name: 'Изход' }));
 
       expect(await screen.findByLabelText('Парола')).toBeInTheDocument();
     });
   });
 
   it('does not take a failing API for "signed out": it says so and offers another try', async () => {
+    const user = userEvent.setup();
     let healthy = false;
     stubApi({ me: () => (healthy ? new Response(null, { status: 401 }) : problem(500, 'x')) });
     renderApp();
@@ -237,7 +244,7 @@ describe('Admin panel', () => {
     expect(screen.queryByLabelText('Парола')).not.toBeInTheDocument();
 
     healthy = true;
-    fireEvent.click(screen.getByRole('button', { name: 'Опитай отново' }));
+    await user.click(screen.getByRole('button', { name: 'Опитай отново' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Парола')).toBeInTheDocument();

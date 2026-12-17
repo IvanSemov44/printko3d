@@ -1,5 +1,5 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -35,7 +35,9 @@ describe('AdminLayout', () => {
     renderLayout('/products');
 
     const menu = screen.getByRole('navigation', { name: 'Основно меню' });
-    const names = Array.from(menu.querySelectorAll('a')).map((link) => link.textContent);
+    const names = within(menu)
+      .getAllByRole('link')
+      .map((link) => link.textContent);
     expect(names).toEqual(['Поръчки', 'Продукти', 'Категории', 'Доставка', 'Настройки']);
     expect(screen.getByRole('link', { name: 'Продукти' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Поръчки' })).not.toHaveAttribute('aria-current');

@@ -1,5 +1,6 @@
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../queryClient';
@@ -89,12 +90,22 @@ async function loaded() {
   await screen.findByLabelText('Име на магазина');
 }
 
-function type(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** Fills a field like a person: chooses the option of a list, or clears the field and types the value. */
+async function type(label: string, value: string) {
+  const user = userEvent.setup();
+  const field = screen.getByLabelText(label);
+  if (field instanceof HTMLSelectElement) {
+    await user.selectOptions(field, value);
+    return;
+  }
+  await user.clear(field);
+  if (value !== '') {
+    await user.type(field, value);
+  }
 }
 
-function submit() {
-  fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+async function submit() {
+  await userEvent.setup().click(screen.getByRole('button', { name: 'Запази' }));
 }
 
 afterEach(() => {
@@ -141,8 +152,8 @@ describe('settings screen', () => {
     renderPage();
     await loaded();
 
-    type(label, value);
-    submit();
+    await type(label, value);
+    await submit();
 
     const field = screen.getByLabelText(label);
     await waitFor(() => {
@@ -158,12 +169,12 @@ describe('settings screen', () => {
     renderPage();
     await loaded();
 
-    type('Основен цвят', '#ffffff');
+    await type('Основен цвят', '#ffffff');
 
     expect(screen.getByLabelText('Основен цвят')).toHaveAccessibleDescription(
       expect.stringContaining('недостатъчен'),
     );
-    submit();
+    await submit();
     await waitFor(() => {
       expect(screen.getByLabelText('Основен цвят')).toHaveAccessibleDescription(
         expect.stringContaining('контрастът му с бялото трябва да е най-малко 3:1'),
@@ -177,6 +188,7 @@ describe('settings screen', () => {
     renderPage();
     await loaded();
 
+    // A colour picker takes no typing, and userEvent cannot choose a colour in it.
     fireEvent.change(screen.getByLabelText('Избор на цвят'), { target: { value: '#000000' } });
 
     expect(screen.getByLabelText('Основен цвят')).toHaveValue('#000000');
@@ -187,17 +199,18 @@ describe('settings screen', () => {
   });
 
   it('saves with the version, trims and lowercases, and announces "Запазено"', async () => {
+    const user = userEvent.setup();
     const { writes, server } = fakeApi();
     renderPage();
     await loaded();
 
-    type('Име на магазина', '  Нов магазин  ');
-    type('Основен цвят', '#2F5D8A');
-    type('Телефон за контакт', '');
-    fireEvent.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
-    submit();
+    await type('Име на магазина', '  Нов магазин  ');
+    await type('Основен цвят', '#2F5D8A');
+    await type('Телефон за контакт', '');
+    await user.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
+    await submit();
     // Switching the demo bar off needs a confirmation.
-    fireEvent.click(
+    await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Изключи лентата' }),
     );
 
@@ -224,14 +237,14 @@ describe('settings screen', () => {
     renderPage();
     await loaded();
 
-    type('Име на магазина', 'Първо');
-    submit();
+    await type('Име на магазина', 'Първо');
+    await submit();
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Запазено');
     });
-    type('Име на магазина', 'Второ');
+    await type('Име на магазина', 'Второ');
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
-    submit();
+    await submit();
 
     await waitFor(() => {
       expect(writes()).toHaveLength(2);
@@ -240,6 +253,7 @@ describe('settings screen', () => {
   });
 
   it('refreshes the currency and language of the product forms after a currency change', async () => {
+    const user = userEvent.setup();
     fakeApi();
     const client = renderPage();
     client.setQueryData(['admin', 'store-money'], {
@@ -249,9 +263,9 @@ describe('settings screen', () => {
     });
     await loaded();
 
-    type('Валута', 'BGN');
-    submit();
-    fireEvent.click(
+    await type('Валута', 'BGN');
+    await submit();
+    await user.click(
       within(await screen.findByRole('dialog')).getByRole('button', { name: 'Смени валутата' }),
     );
 
@@ -266,16 +280,17 @@ describe('settings screen', () => {
 
   describe('confirmations', () => {
     it('asks before the currency changes, and sends nothing when the answer is no', async () => {
+      const user = userEvent.setup();
       const { writes } = fakeApi();
       renderPage();
       await loaded();
 
-      type('Валута', 'BGN');
-      submit();
+      await type('Валута', 'BGN');
+      await submit();
 
       const dialog = await screen.findByRole('dialog', { name: 'Смяна на валутата' });
       expect(dialog).toHaveTextContent('няма да бъдат преизчислени');
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Отказ' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Отказ' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(writes()).toHaveLength(0);
     });
@@ -285,8 +300,8 @@ describe('settings screen', () => {
       renderPage();
       await loaded();
 
-      type('Име на магазина', 'Друго име');
-      submit();
+      await type('Име на магазина', 'Друго име');
+      await submit();
 
       await waitFor(() => {
         expect(writes()).toHaveLength(1);
@@ -295,26 +310,28 @@ describe('settings screen', () => {
     });
 
     it('asks before the demo bar is switched off, and sends nothing when the answer is no', async () => {
+      const user = userEvent.setup();
       const { writes } = fakeApi();
       renderPage();
       await loaded();
 
-      fireEvent.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
-      submit();
+      await user.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
+      await submit();
 
       const dialog = await screen.findByRole('dialog', { name: 'Изключване на демо версията' });
-      fireEvent.click(within(dialog).getByRole('button', { name: 'Отказ' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Отказ' }));
       expect(writes()).toHaveLength(0);
     });
 
     it('does not ask when the demo bar is switched on', async () => {
+      const user = userEvent.setup();
       const { writes, server } = fakeApi();
       server.row.isDemo = false;
       renderPage();
       await loaded();
 
-      fireEvent.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
-      submit();
+      await user.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
+      await submit();
 
       await waitFor(() => {
         expect(writes()).toHaveLength(1);
@@ -323,14 +340,15 @@ describe('settings screen', () => {
     });
 
     it('asks both questions one after the other and sends once', async () => {
+      const user = userEvent.setup();
       const { writes } = fakeApi();
       renderPage();
       await loaded();
 
-      type('Валута', 'BGN');
-      fireEvent.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
-      submit();
-      fireEvent.click(
+      await type('Валута', 'BGN');
+      await user.click(screen.getByRole('checkbox', { name: /лентата „демо версия“/ }));
+      await submit();
+      await user.click(
         within(await screen.findByRole('dialog', { name: 'Смяна на валутата' })).getByRole(
           'button',
           {
@@ -339,7 +357,7 @@ describe('settings screen', () => {
         ),
       );
       expect(writes()).toHaveLength(0);
-      fireEvent.click(
+      await user.click(
         within(screen.getByRole('dialog', { name: 'Изключване на демо версията' })).getByRole(
           'button',
           { name: 'Изключи лентата' },
@@ -354,25 +372,26 @@ describe('settings screen', () => {
 
   describe('errors of the API', () => {
     it('shows the version conflict with a reload button that brings the new values', async () => {
+      const user = userEvent.setup();
       const { server, writes } = fakeApi();
       renderPage();
       await loaded();
       // Someone else saves first.
       server.row = { ...server.row, storeName: 'От друг админ', version: 9 };
 
-      type('Име на магазина', 'Моето име');
-      submit();
+      await type('Име на магазина', 'Моето име');
+      await submit();
 
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent('Някой друг промени настройките');
-      fireEvent.click(within(alert).getByRole('button', { name: 'Презареди' }));
+      await user.click(within(alert).getByRole('button', { name: 'Презареди' }));
 
       await waitFor(() => {
         expect(screen.getByLabelText('Име на магазина')).toHaveValue('От друг админ');
       });
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      type('Име на магазина', 'Моето име');
-      submit();
+      await type('Име на магазина', 'Моето име');
+      await submit();
       await waitFor(() => {
         expect(writes()).toHaveLength(2);
       });
@@ -380,15 +399,16 @@ describe('settings screen', () => {
     });
 
     it('shows a locked currency next to the currency field', async () => {
+      const user = userEvent.setup();
       fakeApi({
         reject: Response.json({ code: 'store_settings.currency_locked' }, { status: 409 }),
       });
       renderPage();
       await loaded();
 
-      type('Валута', 'BGN');
-      submit();
-      fireEvent.click(
+      await type('Валута', 'BGN');
+      await submit();
+      await user.click(
         within(await screen.findByRole('dialog')).getByRole('button', { name: 'Смени валутата' }),
       );
 
@@ -411,7 +431,7 @@ describe('settings screen', () => {
       renderPage();
       await loaded();
 
-      submit();
+      await submit();
 
       await waitFor(() => {
         expect(screen.getByLabelText('Имейл за контакт')).toHaveAttribute('aria-invalid', 'true');
@@ -433,7 +453,7 @@ describe('settings screen', () => {
       renderPage();
       await loaded();
 
-      submit();
+      await submit();
 
       expect(await screen.findByRole('alert')).toHaveTextContent(
         'Сървърът не прие данните. Провери полетата и опитай отново.',
@@ -446,8 +466,8 @@ describe('settings screen', () => {
       renderPage();
       await loaded();
 
-      type('Име на магазина', 'Ново име');
-      submit();
+      await type('Име на магазина', 'Ново име');
+      await submit();
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Настройките не се запазиха');
       expect(screen.getByLabelText('Име на магазина')).toHaveValue('Ново име');

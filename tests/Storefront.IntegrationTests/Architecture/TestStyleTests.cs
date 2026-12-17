@@ -10,11 +10,11 @@ namespace Storefront.IntegrationTests.Architecture;
 /// </summary>
 public sealed partial class TestStyleTests
 {
-    // Task 39a, 2026-12-16: 171 and 19; task 39f-2 (cart): 134 and 15; task 39f-3, with the testing folders: 139 and 15, then 123 and 15.
+    // Task 39a, 2026-12-16: 171 and 19; task 39f-2 (cart): 134 and 15; task 39f-3, with the testing folders: 139 and 15, then 123 and 15; task 39f-4 (admin categories, settings, App, layout): 78 and 14.
     // Lower these in the change that removes calls; after task 39f only events that userEvent
     // cannot send are left, each with a comment.
-    private const int FireEventCeiling = 123;
-    private const int QuerySelectorCeiling = 15;
+    private const int FireEventCeiling = 78;
+    private const int QuerySelectorCeiling = 14;
 
     [Fact]
     public void FireEventCalls_DoNotGrow() =>

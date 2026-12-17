@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   BASE,
@@ -65,10 +66,11 @@ describe('Category list', () => {
 
   describe('order', () => {
     it('moves a category down with the button, and sends the version it saw', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([FIGURES, TOYS]);
       renderAt('/categories');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Премести „Фигури“ надолу' }));
+      await user.click(await screen.findByRole('button', { name: 'Премести „Фигури“ надолу' }));
 
       await waitFor(() => {
         const names = screen.getAllByRole('listitem').map((item) => item.textContent);
@@ -107,6 +109,7 @@ describe('Category list', () => {
     });
 
     it('reloads the list and says so when someone else changed the category first', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([FIGURES, TOYS]);
       renderAt('/categories');
       const down = await screen.findByRole('button', { name: 'Премести „Фигури“ надолу' });
@@ -116,14 +119,14 @@ describe('Category list', () => {
         row.version += 1;
       }
 
-      fireEvent.click(down);
+      await user.click(down);
 
       expect(await screen.findByRole('alert')).toHaveTextContent('Някой друг промени категорията');
       await waitFor(() => {
         expect(api.server.calls.filter((call) => call.url === BASE)).toHaveLength(2);
       });
       // With the fresh version the same action works.
-      fireEvent.click(screen.getByRole('button', { name: 'Премести „Фигури“ надолу' }));
+      await user.click(screen.getByRole('button', { name: 'Премести „Фигури“ надолу' }));
       await waitFor(() => {
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       });
@@ -133,10 +136,11 @@ describe('Category list', () => {
 
   describe('deactivating', () => {
     it('asks first, says what happens to the subcategories and products, and sends nothing yet', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([FIGURES, DRAGONS, TOYS]);
       renderAt('/categories');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
+      await user.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
 
       const dialog = screen.getByRole('dialog', { name: 'Деактивиране на „Фигури“' });
       expect(dialog).toHaveTextContent('изчезнат от магазина');
@@ -146,14 +150,16 @@ describe('Category list', () => {
     });
 
     it('does nothing when the administrator cancels, with the button or with Esc', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([FIGURES, TOYS]);
       renderAt('/categories');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
-      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отказ' }));
+      await user.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
+      await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Отказ' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-      fireEvent.click(screen.getByRole('button', { name: 'Деактивирай „Фигури“' }));
+      await user.click(screen.getByRole('button', { name: 'Деактивирай „Фигури“' }));
+      // A browser turns Esc into "cancel" on an open dialog; jsdom does not, so the test sends the event itself.
       fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
@@ -162,10 +168,11 @@ describe('Category list', () => {
     });
 
     it('puts the focus on "Отказ", so a stray Enter does not confirm', async () => {
+      const user = userEvent.setup();
       fakeApi([FIGURES]);
       renderAt('/categories');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
+      await user.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
 
       expect(
         within(screen.getByRole('dialog')).getByRole('button', { name: 'Отказ' }),
@@ -173,11 +180,12 @@ describe('Category list', () => {
     });
 
     it('deactivates after the confirmation, with the version, and the row becomes inactive', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([FIGURES, TOYS]);
       renderAt('/categories');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
-      fireEvent.click(
+      await user.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
+      await user.click(
         within(screen.getByRole('dialog')).getByRole('button', { name: 'Деактивирай' }),
       );
 
@@ -190,15 +198,16 @@ describe('Category list', () => {
     });
 
     it('closes the dialog and says so when someone else changed the category first', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([FIGURES, TOYS]);
       renderAt('/categories');
-      fireEvent.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
+      await user.click(await screen.findByRole('button', { name: 'Деактивирай „Фигури“' }));
       const row = api.server.rows.find((item) => item.id === 'figures');
       if (row) {
         row.version += 1;
       }
 
-      fireEvent.click(
+      await user.click(
         within(screen.getByRole('dialog')).getByRole('button', { name: 'Деактивирай' }),
       );
 
@@ -209,10 +218,11 @@ describe('Category list', () => {
   });
 
   it('activates a category at once, without a question', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([FIGURES, OLD]);
     renderAt('/categories');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Активирай „Стари“' }));
+    await user.click(await screen.findByRole('button', { name: 'Активирай „Стари“' }));
 
     await waitFor(() => {
       expect(screen.queryByText('Неактивна')).not.toBeInTheDocument();

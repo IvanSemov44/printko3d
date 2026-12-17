@@ -1,6 +1,7 @@
 import type { AdminCategory } from '@storefront/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import { CategoryFormPage } from '../features/categories/CategoryFormPage';
@@ -117,8 +118,18 @@ export function renderAt(path: string) {
   );
 }
 
-export function type(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** Fills a field like a person: chooses the option of a list, or clears the field and types the value. */
+export async function type(label: string, value: string) {
+  const user = userEvent.setup();
+  const field = screen.getByLabelText(label);
+  if (field instanceof HTMLSelectElement) {
+    await user.selectOptions(field, value);
+    return;
+  }
+  await user.clear(field);
+  if (value !== '') {
+    await user.type(field, value);
+  }
 }
 
 export const FIGURES = category('figures', {
