@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE, IMAGE_BASE_URL, threeImages } from '../../testing/imageData';
 import { fakeApi, openSection, list, altTexts, button } from '../../testing/imagesApi';
@@ -54,6 +55,7 @@ describe('Images section: the list', () => {
       expect(found.tagName).toBe('IMG');
       return found;
     });
+    // A browser fires "error" when the file does not load; userEvent has no such action.
     fireEvent.error(picture);
 
     await waitFor(() => {
@@ -113,10 +115,11 @@ describe('Images section: buttons for people who use a keyboard or a screen read
 
 describe('Images section: order', () => {
   it('moves an image up and writes the new order to the server', async () => {
+    const user = userEvent.setup();
     const api = fakeApi(threeImages());
     await openSection();
 
-    fireEvent.click(button('Премести снимка „Отстрани“ нагоре'));
+    await user.click(button('Премести снимка „Отстрани“ нагоре'));
 
     await waitFor(() => {
       expect(altTexts()).toEqual(['Отпред', 'Отстрани', 'Отзад']);
@@ -127,10 +130,11 @@ describe('Images section: order', () => {
   });
 
   it('moves an image down', async () => {
+    const user = userEvent.setup();
     fakeApi(threeImages());
     await openSection();
 
-    fireEvent.click(button('Премести снимка „Отпред“ надолу'));
+    await user.click(button('Премести снимка „Отпред“ надолу'));
 
     await waitFor(() => {
       expect(altTexts()).toEqual(['Отзад', 'Отпред', 'Отстрани']);
@@ -138,10 +142,11 @@ describe('Images section: order', () => {
   });
 
   it('keeps the focus on the arrow that was pressed, so the keyboard can go on', async () => {
+    const user = userEvent.setup();
     fakeApi(threeImages());
     await openSection();
 
-    fireEvent.click(button('Премести снимка „Отстрани“ нагоре'));
+    await user.click(button('Премести снимка „Отстрани“ нагоре'));
 
     await waitFor(() => {
       expect(button('Премести снимка „Отстрани“ нагоре')).toHaveFocus();
@@ -149,11 +154,12 @@ describe('Images section: order', () => {
   });
 
   it('shows an alert and loads the list again when the image is gone on the server', async () => {
+    const user = userEvent.setup();
     const api = fakeApi(threeImages());
     await openSection();
     api.server.refuseNext = { status: 404, code: 'image.not_found' };
 
-    fireEvent.click(button('Премести снимка „Отзад“ нагоре'));
+    await user.click(button('Премести снимка „Отзад“ нагоре'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Снимката вече не съществува');
   });
@@ -161,10 +167,11 @@ describe('Images section: order', () => {
 
 describe('Images section: primary image', () => {
   it('makes another image primary and moves the word "Основна" to it', async () => {
+    const user = userEvent.setup();
     const api = fakeApi(threeImages());
     await openSection();
 
-    fireEvent.click(button('Направи основна снимката „Отзад“'));
+    await user.click(button('Направи основна снимката „Отзад“'));
 
     await waitFor(() => {
       const second = within(list()).getAllByRole('listitem')[1];

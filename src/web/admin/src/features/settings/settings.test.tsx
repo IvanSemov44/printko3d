@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { type } from '../../testing/fillField';
 import { createQueryClient } from '../../queryClient';
 import { SettingsPage } from './SettingsPage';
 
@@ -88,20 +89,6 @@ function renderPage(client: QueryClient = createQueryClient()) {
 
 async function loaded() {
   await screen.findByLabelText('Име на магазина');
-}
-
-/** Fills a field like a person: chooses the option of a list, or clears the field and types the value. */
-async function type(label: string, value: string) {
-  const user = userEvent.setup();
-  const field = screen.getByLabelText(label);
-  if (field instanceof HTMLSelectElement) {
-    await user.selectOptions(field, value);
-    return;
-  }
-  await user.clear(field);
-  if (value !== '') {
-    await user.type(field, value);
-  }
 }
 
 async function submit() {

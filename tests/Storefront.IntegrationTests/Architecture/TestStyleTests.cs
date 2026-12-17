@@ -10,10 +10,10 @@ namespace Storefront.IntegrationTests.Architecture;
 /// </summary>
 public sealed partial class TestStyleTests
 {
-    // Task 39a, 2026-12-16: 171 and 19; task 39f-2 (cart): 134 and 15; task 39f-3, with the testing folders: 139 and 15, then 123 and 15; task 39f-4 (admin categories, settings, App, layout): 78 and 14.
-    // Lower these in the change that removes calls; after task 39f only events that userEvent
-    // cannot send are left, each with a comment.
-    private const int FireEventCeiling = 78;
+    // Task 39a, 2026-12-16: 171 and 19. Task 39f lowered them part by part (with the testing folders counted from 39f-3)
+    // to 4 and 14: what is left are events userEvent cannot send (a file that does not load, a colour picker) and
+    // elements without a role, each with a comment. Lower these in the change that removes calls.
+    private const int FireEventCeiling = 4;
     private const int QuerySelectorCeiling = 14;
 
     [Fact]

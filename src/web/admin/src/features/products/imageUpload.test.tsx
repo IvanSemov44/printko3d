@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE, MAX, image } from '../../testing/imageData';
 import {
@@ -18,13 +19,14 @@ afterEach(() => {
 
 describe('Images section: upload', () => {
   it('sends the file, the trimmed alt text and the variant, then shows the new image and says it is done', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([]);
     await openSection();
 
-    choose(file(100, 'image/png', 'dragon.png'));
-    typeAlt('  Нов дракон  ');
-    fireEvent.change(screen.getByLabelText('Вариант'), { target: { value: 'v1' } });
-    fireEvent.click(button('Качи снимката'));
+    await choose(file(100, 'image/png', 'dragon.png'));
+    await typeAlt('  Нов дракон  ');
+    await user.selectOptions(screen.getByLabelText('Вариант'), 'v1');
+    await user.click(button('Качи снимката'));
 
     await waitFor(() => {
       expect(altTexts()).toEqual(['Нов дракон']);
@@ -42,12 +44,13 @@ describe('Images section: upload', () => {
   });
 
   it('puts the focus back on the file field after an upload, ready for the next image', async () => {
+    const user = userEvent.setup();
     fakeApi([]);
     await openSection();
 
-    choose(file(100, 'image/png'));
-    typeAlt('Дракон');
-    fireEvent.click(button('Качи снимката'));
+    await choose(file(100, 'image/png'));
+    await typeAlt('Дракон');
+    await user.click(button('Качи снимката'));
 
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Снимката е качена.');
@@ -58,12 +61,13 @@ describe('Images section: upload', () => {
   });
 
   it('leaves the variant out when the image is for the whole product', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([]);
     await openSection();
 
-    choose(file(100, 'image/jpeg'));
-    typeAlt('Дракон');
-    fireEvent.click(button('Качи снимката'));
+    await choose(file(100, 'image/jpeg'));
+    await typeAlt('Дракон');
+    await user.click(button('Качи снимката'));
 
     await waitFor(() => {
       expect(altTexts()).toHaveLength(1);
@@ -72,12 +76,13 @@ describe('Images section: upload', () => {
   });
 
   it('refuses a type that is not allowed next to the file field, without sending anything', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([]);
     await openSection();
 
-    choose(file(100, 'image/svg+xml', 'logo.jpg'));
-    typeAlt('Дракон');
-    fireEvent.click(button('Качи снимката'));
+    await choose(file(100, 'image/svg+xml', 'logo.jpg'));
+    await typeAlt('Дракон');
+    await user.click(button('Качи снимката'));
 
     const input = screen.getByLabelText('Файл със снимка');
     await waitFor(() => {
@@ -89,12 +94,13 @@ describe('Images section: upload', () => {
   });
 
   it('accepts a file of exactly 5 MB and refuses one byte more next to the file field', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([]);
     await openSection();
 
-    choose(file(MAX + 1, 'image/jpeg'));
-    typeAlt('Дракон');
-    fireEvent.click(button('Качи снимката'));
+    await choose(file(MAX + 1, 'image/jpeg'));
+    await typeAlt('Дракон');
+    await user.click(button('Качи снимката'));
     await waitFor(() => {
       expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(
         /Файлът е твърде голям/,
@@ -102,18 +108,19 @@ describe('Images section: upload', () => {
     });
     expect(api.writes()).toEqual([]);
 
-    choose(file(MAX, 'image/jpeg'));
-    fireEvent.click(button('Качи снимката'));
+    await choose(file(MAX, 'image/jpeg'));
+    await user.click(button('Качи снимката'));
     await waitFor(() => {
       expect(altTexts()).toHaveLength(1);
     });
   });
 
   it('wants a file and an alt text, and focuses the first field that is wrong', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([]);
     await openSection();
 
-    fireEvent.click(button('Качи снимката'));
+    await user.click(button('Качи снимката'));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(
@@ -128,12 +135,13 @@ describe('Images section: upload', () => {
   });
 
   it('refuses an empty file and an alt text of 301 characters', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([]);
     await openSection();
 
-    choose(file(0, 'image/jpeg'));
-    typeAlt('а'.repeat(301));
-    fireEvent.click(button('Качи снимката'));
+    await choose(file(0, 'image/jpeg'));
+    await typeAlt('а'.repeat(301));
+    await user.click(button('Качи снимката'));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(
@@ -154,13 +162,14 @@ describe('Images section: upload', () => {
   ] as [Refusal, RegExp][])(
     'shows the refusal %j of the server next to the file field',
     async (refusal, message) => {
+      const user = userEvent.setup();
       const api = fakeApi([]);
       await openSection();
       api.server.refuseNext = refusal;
 
-      choose(file(100, 'image/jpeg'));
-      typeAlt('Дракон');
-      fireEvent.click(button('Качи снимката'));
+      await choose(file(100, 'image/jpeg'));
+      await typeAlt('Дракон');
+      await user.click(button('Качи снимката'));
 
       await waitFor(() => {
         expect(screen.getByLabelText('Файл със снимка')).toHaveAccessibleDescription(message);
@@ -174,18 +183,20 @@ describe('Images section: upload', () => {
     [{ status: 400, code: 'validation.failed' }, /Данните не са приети/],
     [{ status: 500 }, /Снимката не се качи/],
   ] as [Refusal, RegExp][])('shows the other refusal %j as an alert', async (refusal, message) => {
+    const user = userEvent.setup();
     const api = fakeApi([]);
     await openSection();
     api.server.refuseNext = refusal;
 
-    choose(file(100, 'image/jpeg'));
-    typeAlt('Дракон');
-    fireEvent.click(button('Качи снимката'));
+    await choose(file(100, 'image/jpeg'));
+    await typeAlt('Дракон');
+    await user.click(button('Качи снимката'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message);
   });
 
   it('does not send while an upload is running, and says that it is uploading', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([]);
     await openSection();
     // The answer comes only when the test lets it.
@@ -201,9 +212,9 @@ describe('Images section: upload', () => {
       return original(url, init);
     });
 
-    choose(file(100, 'image/jpeg'));
-    typeAlt('Дракон');
-    fireEvent.click(button('Качи снимката'));
+    await choose(file(100, 'image/jpeg'));
+    await typeAlt('Дракон');
+    await user.click(button('Качи снимката'));
 
     await waitFor(() => {
       expect(screen.getByRole('status')).toHaveTextContent('Качване…');

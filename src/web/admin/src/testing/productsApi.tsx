@@ -1,6 +1,7 @@
 import type { AdminCategory, AdminProduct, AdminVariant } from '@storefront/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { vi } from 'vitest';
 import { ProductFormPage } from '../features/products/ProductFormPage';
@@ -234,10 +235,8 @@ export function renderAt(path: string) {
   );
 }
 
-export function type(label: string, value: string) {
-  fireEvent.change(screen.getByLabelText(label), { target: { value } });
-}
+export { type } from './fillField';
 
-export function click(name: string) {
-  fireEvent.click(screen.getByRole('button', { name }));
+export async function click(name: string) {
+  await userEvent.setup().click(screen.getByRole('button', { name }));
 }
