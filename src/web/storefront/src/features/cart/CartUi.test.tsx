@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findAccessibilityViolations } from '../../testing/axe';
@@ -416,6 +416,10 @@ describe('cart in the shop', () => {
     renderApp('/products/dragon');
 
     await screen.findByRole('button', { name: 'Количка, празна' });
+    // The panel is lazy: had it been asked for, it would be on the page once its module has loaded.
+    await act(async () => {
+      await import('./CartPanel');
+    });
 
     // A closed dialog is hidden, so only { hidden: true } would find one that had been built.
     expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument();
