@@ -1,3 +1,4 @@
+using Storefront.Application.Assistant;
 using Storefront.Application.Carts;
 using Storefront.Application.Orders;
 using Storefront.Application.Payments;
@@ -36,4 +37,6 @@ public interface IServiceManager
     IOrderAdminService OrderAdmin { get; }
 
     ICustomerOrderService CustomerOrders { get; }
+
+    IAssistantService Assistant { get; }
 }

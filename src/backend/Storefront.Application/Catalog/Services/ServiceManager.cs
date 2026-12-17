@@ -1,3 +1,4 @@
+using Storefront.Application.Assistant;
 using Storefront.Application.Carts;
 using Storefront.Application.Contracts;
 using Storefront.Application.Orders;
@@ -16,7 +17,10 @@ public sealed class ServiceManager(
     PaymentOptions? paymentOptions = null,
     IPaymentProvider? paymentProvider = null,
     IPaymentSimulator? paymentSimulator = null,
-    OrderLookupThrottle? lookupThrottle = null) : IServiceManager
+    OrderLookupThrottle? lookupThrottle = null,
+    IChatModel? chatModel = null,
+    IEnumerable<IAssistantTool>? assistantTools = null,
+    AssistantOptions? assistantOptions = null) : IServiceManager
 {
     private readonly Lazy<ICategoryService> _category = new(() => new CategoryService(repositories));
     private readonly Lazy<IProductService> _product = new(() => new ProductService(repositories));
@@ -64,6 +68,12 @@ public sealed class ServiceManager(
 
     private readonly Lazy<IShippingTariffService> _shippingTariff = new(() => new ShippingTariffService(repositories));
 
+    // Without a model the service cannot be built; the API always registers one. No tool is a valid set: the model only talks.
+    private readonly Lazy<IAssistantService> _assistant = new(() => new AssistantService(
+        chatModel ?? throw new InvalidOperationException("No chat model is registered."),
+        assistantTools ?? [],
+        assistantOptions ?? new AssistantOptions()));
+
     public ICategoryService Category => _category.Value;
 
     public IProductService Product => _product.Value;
@@ -93,4 +103,6 @@ public sealed class ServiceManager(
     public IOrderAdminService OrderAdmin => _orderAdmin.Value;
 
     public ICustomerOrderService CustomerOrders => _customerOrders.Value;
+
+    public IAssistantService Assistant => _assistant.Value;
 }
