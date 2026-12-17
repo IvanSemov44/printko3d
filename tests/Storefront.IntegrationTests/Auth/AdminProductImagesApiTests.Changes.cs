@@ -10,11 +10,9 @@ using Storefront.IntegrationTests.Storage;
 
 namespace Storefront.IntegrationTests.Auth;
 
-[Collection(PostgresCollection.Name)]
-public sealed class AdminProductImageChangesApiTests(PostgresFixture postgres, S3Fixture s3) : AdminProductImagesApiTestBase, IClassFixture<S3Fixture>
+/// <summary>Changing, ordering, choosing the primary and deleting images; the other half of the class is beside it.</summary>
+public sealed partial class AdminProductImagesApiTests
 {
-    private Task<AuthApiHost> CreateHostAsync() => CreateHostAsync(postgres, s3);
-
     // --- Change, order, primary, delete: and the shop sees it ---
 
     [Fact]

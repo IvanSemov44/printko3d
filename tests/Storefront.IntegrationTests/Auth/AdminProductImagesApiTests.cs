@@ -10,8 +10,12 @@ using Storefront.IntegrationTests.Storage;
 
 namespace Storefront.IntegrationTests.Auth;
 
+/// <summary>
+/// The admin image API. One partial class in two files (access and upload here, changes beside it), so that the
+/// tests share one S3 container.
+/// </summary>
 [Collection(PostgresCollection.Name)]
-public sealed class AdminProductImagesApiTests(PostgresFixture postgres, S3Fixture s3) : AdminProductImagesApiTestBase, IClassFixture<S3Fixture>
+public sealed partial class AdminProductImagesApiTests(PostgresFixture postgres, S3Fixture s3) : AdminProductImagesApiTestBase, IClassFixture<S3Fixture>
 {
     private Task<AuthApiHost> CreateHostAsync() => CreateHostAsync(postgres, s3);
 
