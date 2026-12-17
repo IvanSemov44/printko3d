@@ -72,6 +72,25 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
     }
 
     [Fact]
+    public async Task ProductInACategoryThatDoesNotExist_IsRejected_WithTheCategoryCode_AndNothingIsStored()
+    {
+        var database = await postgres.CreateDatabaseAsync();
+        await using var factory = new ApiFactory(database.ConnectionString);
+        await using var scope = factory.Services.CreateAsyncScope();
+        var services = scope.ServiceProvider.GetRequiredService<IServiceManager>();
+        // A category that exists, so the check has a row to tell apart from the missing one.
+        await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+
+        var error = await Assert.ThrowsAsync<NotFoundException>(() => services.Product.CreateAsync(
+            new NewProduct(Guid.NewGuid(), "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock),
+            default));
+
+        Assert.Equal("product.category_not_found", error.Code);
+        await using var read = database.CreateContext();
+        Assert.False(await read.Products.AnyAsync());
+    }
+
+    [Fact]
     public async Task VariantWithATakenSku_IsRejected_WithTheVariantCode_NotTheCategoryOne()
     {
         var database = await postgres.CreateDatabaseAsync();
