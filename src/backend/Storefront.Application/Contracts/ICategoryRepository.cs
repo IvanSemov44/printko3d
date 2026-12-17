@@ -10,6 +10,9 @@ public interface ICategoryRepository
 
     Task<Category?> GetBySlugAsync(string slug, bool trackChanges, CancellationToken cancellationToken);
 
+    /// <summary>Whether the category is there, without reading its row.</summary>
+    Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken);
+
     Task<bool> HasChildrenAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>The categories with the same parent, ordered by sortOrder, name and id. Tracked, so the order can be rewritten.</summary>

@@ -121,6 +121,9 @@ internal sealed class FakeRepositoryManager : IRepositoryManager
         public Task<Category?> GetBySlugAsync(string slug, bool trackChanges, CancellationToken cancellationToken) =>
             Task.FromResult(Items.SingleOrDefault(c => c.Slug == slug));
 
+        public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
+            Task.FromResult(Items.Any(c => c.Id == id));
+
         public Task<bool> HasChildrenAsync(Guid id, CancellationToken cancellationToken) =>
             Task.FromResult(Items.Any(c => c.ParentId == id));
 

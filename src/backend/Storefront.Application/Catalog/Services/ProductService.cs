@@ -136,8 +136,10 @@ internal sealed class ProductService(IRepositoryManager repositories) : IProduct
 
     private async Task EnsureCategoryExistsAsync(Guid categoryId, CancellationToken cancellationToken)
     {
-        _ = await repositories.Category.GetByIdAsync(categoryId, trackChanges: false, cancellationToken)
-            ?? throw new NotFoundException($"Category {categoryId} was not found.", "product.category_not_found");
+        if (!await repositories.Category.ExistsAsync(categoryId, cancellationToken))
+        {
+            throw new NotFoundException($"Category {categoryId} was not found.", "product.category_not_found");
+        }
     }
 
     private async Task EnsureSlugIsFreeAsync(string slug, Guid? exceptProductId, CancellationToken cancellationToken)

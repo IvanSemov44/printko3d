@@ -14,6 +14,9 @@ internal sealed class CategoryRepository(StorefrontDbContext context)
     public Task<Category?> GetBySlugAsync(string slug, bool trackChanges, CancellationToken cancellationToken) =>
         Query(trackChanges).SingleOrDefaultAsync(c => c.Slug == slug, cancellationToken);
 
+    public Task<bool> ExistsAsync(Guid id, CancellationToken cancellationToken) =>
+        Context.Categories.AnyAsync(c => c.Id == id, cancellationToken);
+
     public Task<bool> HasChildrenAsync(Guid id, CancellationToken cancellationToken) =>
         Context.Categories.AsNoTracking().AnyAsync(c => c.ParentId == id, cancellationToken);
 
