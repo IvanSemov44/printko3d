@@ -2,40 +2,30 @@ import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findAccessibilityViolations } from '../../testing/axe';
-import {
-  categoriesFixture,
-  findContent,
-  renderApp,
-  settingsFixture,
-  stubNetwork,
-} from '../../testing/renderApp';
+import { CUSTOMER as NEW_CUSTOMER, stub as stubAccount } from '../../testing/accountStubs';
+import { findContent, renderApp } from '../../testing/renderApp';
 
 const navigateAway = vi.hoisted(() => vi.fn<(address: string) => void>());
 vi.mock('./navigateAway', () => ({ navigateAway }));
 
 const CUSTOMER = {
-  email: 'buyer@example.test',
-  displayName: 'Test Buyer',
+  ...NEW_CUSTOMER,
   emailConfirmed: true,
   hasPassword: false,
   linkedProviders: ['Google'],
 };
 
 function stub(options: { providers: string[]; customer?: typeof CUSTOMER | null }) {
-  return stubNetwork({
-    settings: () => Response.json(settingsFixture()),
-    categories: () => Response.json(categoriesFixture()),
-    account: (url, init) => {
-      if (url === '/api/v1/account/external/providers') {
-        return Response.json({ providers: options.providers });
-      }
-      if (url.endsWith('/link')) {
-        return new Response(null, { status: init?.method === 'POST' ? 204 : 405 });
-      }
-      return url.endsWith('/me') && options.customer
-        ? Response.json(options.customer)
-        : Response.json({ code: 'auth.unauthenticated' }, { status: 401 });
-    },
+  return stubAccount((url, init) => {
+    if (url === '/api/v1/account/external/providers') {
+      return Response.json({ providers: options.providers });
+    }
+    if (url.endsWith('/link')) {
+      return new Response(null, { status: init?.method === 'POST' ? 204 : 405 });
+    }
+    return url.endsWith('/me') && options.customer
+      ? Response.json(options.customer)
+      : Response.json({ code: 'auth.unauthenticated' }, { status: 401 });
   });
 }
 
@@ -128,17 +118,13 @@ describe('the connected providers in the profile', () => {
   });
 
   it('does not leave when the server refuses, and says so', async () => {
-    stubNetwork({
-      settings: () => Response.json(settingsFixture()),
-      categories: () => Response.json(categoriesFixture()),
-      account: (url) => {
-        if (url === '/api/v1/account/external/providers') {
-          return Response.json({ providers: ['Facebook'] });
-        }
-        return url.endsWith('/me')
-          ? Response.json({ ...CUSTOMER, linkedProviders: [] })
-          : Response.json({}, { status: 404 });
-      },
+    stubAccount((url) => {
+      if (url === '/api/v1/account/external/providers') {
+        return Response.json({ providers: ['Facebook'] });
+      }
+      return url.endsWith('/me')
+        ? Response.json({ ...CUSTOMER, linkedProviders: [] })
+        : Response.json({}, { status: 404 });
     });
     const user = userEvent.setup();
     renderApp('/account');

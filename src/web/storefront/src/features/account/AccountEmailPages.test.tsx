@@ -1,28 +1,9 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { bodyOf, stub } from '../../testing/accountStubs';
 import { findAccessibilityViolations } from '../../testing/axe';
-import {
-  categoriesFixture,
-  findContent,
-  renderApp,
-  settingsFixture,
-  stubNetwork,
-} from '../../testing/renderApp';
-
-type AccountResponder = (url: string, init?: RequestInit) => Response | Promise<Response>;
-
-function stub(account: AccountResponder) {
-  return stubNetwork({
-    settings: () => Response.json(settingsFixture()),
-    categories: () => Response.json(categoriesFixture()),
-    account,
-  });
-}
-
-function bodyOf(init: RequestInit | undefined): unknown {
-  return typeof init?.body === 'string' ? (JSON.parse(init.body) as unknown) : undefined;
-}
+import { findContent, renderApp } from '../../testing/renderApp';
 
 const LINK = '?email=buyer%40example.test&token=a%2Fb%2Bc%3D';
 
