@@ -35,7 +35,7 @@ public abstract class ProductManagementTestBase
         string slug = "dragon",
         FulfilmentType type = FulfilmentType.InStock,
         int? leadTimeDays = null) =>
-        await _services.Product.CreateAsync(await NewProductAsync(slug: slug, type: type, leadTimeDays: leadTimeDays), default);
+        (await _services.Product.CreateAsync(await NewProductAsync(slug: slug, type: type, leadTimeDays: leadTimeDays), default)).Id;
 
     private protected static NewVariant Variant(
         string sku = "SKU-1",

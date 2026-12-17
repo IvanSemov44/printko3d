@@ -15,9 +15,9 @@ public sealed class ProductImageAndSettingsTests
     {
         var categoryId = _repositories.Categories.FirstOrDefault()?.Id
             ?? (await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
-        var productId = await _services.Product.CreateAsync(
+        var productId = (await _services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", slug, "Short", "Long", FulfilmentType.InStock),
-            default);
+            default)).Id;
         await _services.ProductVariants.AddVariantAsync(productId, new NewVariant(sku, "Blue", 100, 10, StockQuantity: 5), default);
         return productId;
     }

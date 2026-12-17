@@ -60,9 +60,8 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> Create(
         CreateProductRequest request, CancellationToken cancellationToken)
     {
-        var id = await services.Product.CreateAsync(request.ToModel(), cancellationToken);
-        var created = await services.Product.GetAsync(id, cancellationToken);
-        return CreatedAtAction(nameof(Get), new { id }, created);
+        var created = await services.Product.CreateAsync(request.ToModel(), cancellationToken);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
     /// <summary>
@@ -81,8 +80,7 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> Update(
         Guid id, UpdateProductRequest request, CancellationToken cancellationToken)
     {
-        await services.Product.UpdateAsync(id, request.ToModel(), cancellationToken);
-        return Ok(await services.Product.GetAsync(id, cancellationToken));
+        return Ok(await services.Product.UpdateAsync(id, request.ToModel(), cancellationToken));
     }
 
     /// <summary>Publishes, archives or returns the product to draft. Archiving and draft hide it from the shop.</summary>
@@ -97,8 +95,7 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> SetStatus(
         Guid id, SetProductStatusRequest request, CancellationToken cancellationToken)
     {
-        await services.Product.SetStatusAsync(id, request.Status, request.Version, cancellationToken);
-        return Ok(await services.Product.GetAsync(id, cancellationToken));
+        return Ok(await services.Product.SetStatusAsync(id, request.Status, request.Version, cancellationToken));
     }
 
     /// <summary>Adds a variant and returns the product with all its variants. The version of the product does not change.</summary>

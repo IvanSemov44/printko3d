@@ -29,9 +29,9 @@ public sealed class CatalogInvariantTests
         string shortDescription = "Short")
     {
         var categoryId = await CreateCategoryAsync();
-        return await _services.Product.CreateAsync(
+        return (await _services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", shortDescription, "Long", type, leadTimeDays),
-            default);
+            default)).Id;
     }
 
     [Fact]

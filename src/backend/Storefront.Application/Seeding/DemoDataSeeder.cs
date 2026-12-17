@@ -89,7 +89,7 @@ public sealed class DemoDataSeeder(
 
     private async Task CreateProductAsync(PlannedProduct plan, Guid categoryId, CancellationToken cancellationToken)
     {
-        var productId = await services.Product.CreateAsync(
+        var created = await services.Product.CreateAsync(
             new NewProduct(
                 categoryId,
                 plan.Name,
@@ -99,6 +99,7 @@ public sealed class DemoDataSeeder(
                 plan.FulfilmentType,
                 plan.LeadTimeDays),
             cancellationToken);
+        var productId = created.Id;
 
         var variantIds = new List<Guid>();
         foreach (var variant in plan.Variants)

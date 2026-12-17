@@ -282,8 +282,8 @@ public sealed class StoreSettingsManagementTests
     {
         var services = new ServiceManager(_repositories, new FakeImageStorage());
         var categoryId = (await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
-        var productId = await services.Product.CreateAsync(
-            new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock), default);
+        var productId = (await services.Product.CreateAsync(
+            new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock), default)).Id;
         await services.ProductVariants.AddVariantAsync(productId, new NewVariant("SKU-1", "Blue", 1999, 10, StockQuantity: 5), default);
     }
 

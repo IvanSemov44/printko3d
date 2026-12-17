@@ -18,9 +18,9 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
         var services = scope.ServiceProvider.GetRequiredService<IServiceManager>();
 
         var categoryId = (await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
-        var productId = await services.Product.CreateAsync(
+        var productId = (await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock),
-            default);
+            default)).Id;
         await services.ProductVariants.AddVariantAsync(
             productId,
             new NewVariant("DRG-001", "Blue", 1500, 100, StockQuantity: 5),
@@ -41,9 +41,9 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider.GetRequiredService<IServiceManager>();
         var categoryId = (await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
-        var productId = await services.Product.CreateAsync(
+        var productId = (await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock),
-            default);
+            default)).Id;
 
         var error = await Assert.ThrowsAsync<ConflictException>(() => services.Product.PublishAsync(productId, default));
         Assert.Equal("product.cannot_publish_without_active_variant", error.Code);
@@ -98,12 +98,12 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider.GetRequiredService<IServiceManager>();
         var categoryId = (await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
-        var first = await services.Product.CreateAsync(
+        var first = (await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock),
-            default);
-        var second = await services.Product.CreateAsync(
+            default)).Id;
+        var second = (await services.Product.CreateAsync(
             new NewProduct(categoryId, "Phoenix", "phoenix", "Short", "Long", FulfilmentType.InStock),
-            default);
+            default)).Id;
         await services.ProductVariants.AddVariantAsync(first, new NewVariant("DRG-001", "Blue", 1500, 100, StockQuantity: 5), default);
 
         var error = await Assert.ThrowsAsync<ConflictException>(() => services.ProductVariants.AddVariantAsync(

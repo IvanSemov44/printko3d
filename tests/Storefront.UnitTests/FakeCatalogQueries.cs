@@ -8,7 +8,8 @@ namespace Storefront.UnitTests;
 /// The read side for the unit tests of the services, which return a DTO after a write (decision 0041). It builds the
 /// DTO from the fake repositories; the real projection, counts included, is covered by the integration tests.
 /// </summary>
-internal sealed class FakeCatalogQueries(IReadOnlyList<Category> categories) : ICatalogQueries
+internal sealed class FakeCatalogQueries(IReadOnlyList<Category> categories, IReadOnlyList<Product> products)
+    : ICatalogQueries
 {
     public Task<IReadOnlyList<CategoryAdminDto>> GetAdminCategoriesAsync(CancellationToken cancellationToken) =>
         Task.FromResult<IReadOnlyList<CategoryAdminDto>>(categories
@@ -32,7 +33,7 @@ internal sealed class FakeCatalogQueries(IReadOnlyList<Category> categories) : I
         ProductAdminListQuery query, CancellationToken cancellationToken) => throw NotHere();
 
     public Task<ProductAdminDto?> GetAdminProductAsync(Guid id, CancellationToken cancellationToken) =>
-        throw NotHere();
+        Task.FromResult(products.Where(p => p.Id == id).Select(ToAdminDto).SingleOrDefault());
 
     public Task<StoreSettingsDto?> GetStoreSettingsAsync(CancellationToken cancellationToken) => throw NotHere();
 
@@ -42,6 +43,31 @@ internal sealed class FakeCatalogQueries(IReadOnlyList<Category> categories) : I
     // The product count needs the products table; the unit tests do not check it.
     private static CategoryAdminDto ToAdminDto(Category c) =>
         new(c.Id, c.ParentId, c.Name, c.Slug, c.Description, c.SortOrder, c.IsActive, ProductCount: 0, c.Version);
+
+    private static ProductAdminDto ToAdminDto(Product p) =>
+        new(
+            p.Id,
+            p.CategoryId,
+            p.Name,
+            p.Slug,
+            p.ShortDescription,
+            p.Description,
+            p.FulfilmentType,
+            p.LeadTimeDays,
+            p.Status,
+            p.SeoTitle,
+            p.SeoDescription,
+            p.Version,
+            p.Variants
+                .OrderBy(v => v.SortOrder).ThenBy(v => v.Id)
+                .Select(v => new VariantAdminDto(
+                    v.Id, v.Sku, v.Name, v.Price, v.CompareAtPrice, v.StockQuantity, v.WeightGrams, v.Attributes,
+                    v.IsActive, v.SortOrder))
+                .ToList(),
+            p.Images
+                .OrderBy(i => i.SortOrder).ThenBy(i => i.Id)
+                .Select(i => new ProductImageDto(i.Id, i.VariantId, i.StorageKey, i.AltText, i.SortOrder, i.IsPrimary))
+                .ToList());
 
     private static NotSupportedException NotHere() =>
         new("This read is covered by the integration tests.");
