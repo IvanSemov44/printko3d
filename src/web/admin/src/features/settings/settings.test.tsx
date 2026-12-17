@@ -130,10 +130,10 @@ describe('settings screen', () => {
   });
 
   it.each([
-    ['Име на магазина', '   ', 'Въведи име на магазина.'],
-    ['Имейл за контакт', 'shop@example', 'Имейлът не е във вярен формат'],
-    ['Телефон за контакт', 'call me', 'Телефонът може да съдържа само цифри'],
-    ['Основен цвят', '#12', 'Цветът трябва да е във формат #RRGGBB.'],
+    ['Име на магазина', '   ', /Въведи име на магазина\./],
+    ['Имейл за контакт', 'shop@example', /Имейлът не е във вярен формат/],
+    ['Телефон за контакт', 'call me', /Телефонът може да съдържа само цифри/],
+    ['Основен цвят', '#12', /Цветът трябва да е във формат #RRGGBB\./],
   ])('shows the error of "%s" next to the field and sends nothing', async (label, value, text) => {
     const { writes } = fakeApi();
     renderPage();
@@ -146,7 +146,7 @@ describe('settings screen', () => {
     await waitFor(() => {
       expect(field).toHaveAttribute('aria-invalid', 'true');
     });
-    expect(field).toHaveAccessibleDescription(expect.stringContaining(text));
+    expect(field).toHaveAccessibleDescription(text);
     expect(field).toHaveFocus();
     expect(writes()).toHaveLength(0);
   });
@@ -158,13 +158,11 @@ describe('settings screen', () => {
 
     await type('Основен цвят', '#ffffff');
 
-    expect(screen.getByLabelText('Основен цвят')).toHaveAccessibleDescription(
-      expect.stringContaining('недостатъчен'),
-    );
+    expect(screen.getByLabelText('Основен цвят')).toHaveAccessibleDescription(/недостатъчен/);
     await submit();
     await waitFor(() => {
       expect(screen.getByLabelText('Основен цвят')).toHaveAccessibleDescription(
-        expect.stringContaining('контрастът му с бялото трябва да е най-малко 3:1'),
+        /контрастът му с бялото трябва да е най-малко 3:1/,
       );
     });
     expect(writes()).toHaveLength(0);
@@ -180,7 +178,7 @@ describe('settings screen', () => {
 
     expect(screen.getByLabelText('Основен цвят')).toHaveValue('#000000');
     expect(screen.getByLabelText('Основен цвят')).toHaveAccessibleDescription(
-      expect.stringContaining('21,0:1 – достатъчен'),
+      /21,0:1 – достатъчен/,
     );
     expect(screen.getByText('Бутон')).toHaveStyle({ backgroundColor: '#000000', color: '#ffffff' });
   });
@@ -403,7 +401,7 @@ describe('settings screen', () => {
         expect(screen.getByLabelText('Валута')).toHaveAttribute('aria-invalid', 'true');
       });
       expect(screen.getByLabelText('Валута')).toHaveAccessibleDescription(
-        expect.stringContaining('Валутата не може да се смени'),
+        /Валутата не може да се смени/,
       );
       expect(screen.getByLabelText('Валута')).toHaveFocus();
     });

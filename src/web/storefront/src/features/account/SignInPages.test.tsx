@@ -447,7 +447,10 @@ describe('the sign-in and the registration of a buyer', () => {
     [
       'an empty form',
       {},
-      () => waitFor(() => expect(screen.getByLabelText('Имейл')).toBeInvalid()),
+      () =>
+        waitFor(() => {
+          expect(screen.getByLabelText('Имейл')).toBeInvalid();
+        }),
     ],
   ])(
     'keeps the advice to link the provider after a try with a password: %s',

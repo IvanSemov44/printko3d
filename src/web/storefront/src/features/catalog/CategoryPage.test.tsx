@@ -449,7 +449,7 @@ describe('category page', () => {
       expect(links).toHaveLength(1);
       expect(picture.closest('a')).toBe(links[0]);
       expect(links[0]).toHaveAttribute('href', '/products/dragon');
-      expect(links[0]).toHaveAccessibleName(expect.stringContaining('Dragon'));
+      expect(links[0]).toHaveAccessibleName(/Dragon/);
       expect(links[0]).not.toHaveAttribute('tabindex');
       // An <a> without href has no role, so the check for a link inside the card looks for the element.
       expect(links[0]?.querySelector('a')).toBeNull();
