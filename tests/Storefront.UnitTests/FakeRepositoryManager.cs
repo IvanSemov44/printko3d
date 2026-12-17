@@ -41,7 +41,7 @@ internal sealed class FakeRepositoryManager : IRepositoryManager
 
     public int CartDeleteCalls => _cart.DeleteCalls;
 
-    public ICatalogQueries Catalog => new FakeCatalogQueries(_category.Items, _product.Items);
+    public ICatalogQueries Catalog => new FakeCatalogQueries(_category.Items, _product.Items, _storeSettings.Items);
 
     public List<StoreSettings> Settings => _storeSettings.Items;
 

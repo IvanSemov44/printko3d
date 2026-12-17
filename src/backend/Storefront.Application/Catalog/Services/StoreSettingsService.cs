@@ -55,12 +55,14 @@ internal sealed partial class StoreSettingsService(
     }
 
     public async Task<StoreSettingsAdminDto> GetAdminAsync(CancellationToken cancellationToken) =>
-        ToDto(await FindAsync(trackChanges: false, cancellationToken));
+        await repositories.Catalog.GetAdminStoreSettingsAsync(cancellationToken)
+            ?? throw CatalogNotFound.StoreSettings();
 
     public async Task<StoreSettingsAdminDto> UpdateAsync(UpdateStoreSettings input, CancellationToken cancellationToken)
     {
         var color = Validate(input);
-        var settings = await FindAsync(trackChanges: true, cancellationToken);
+        var settings = await repositories.StoreSettings.GetAsync(trackChanges: true, cancellationToken)
+            ?? throw CatalogNotFound.StoreSettings();
         repositories.StoreSettings.ExpectVersion(settings, input.Version);
 
         if (input.DefaultCurrency != settings.DefaultCurrency)
@@ -76,23 +78,8 @@ internal sealed partial class StoreSettingsService(
         settings.PrimaryColor = color;
         settings.IsDemo = input.IsDemo;
         await repositories.SaveAsync(cancellationToken);
-        return ToDto(settings);
+        return await GetAdminAsync(cancellationToken);
     }
-
-    private async Task<StoreSettings> FindAsync(bool trackChanges, CancellationToken cancellationToken) =>
-        await repositories.StoreSettings.GetAsync(trackChanges, cancellationToken)
-            ?? throw CatalogNotFound.StoreSettings();
-
-    private static StoreSettingsAdminDto ToDto(StoreSettings s) => new(
-        s.StoreName,
-        s.DefaultCurrency,
-        s.DefaultLocale,
-        s.ContactEmail,
-        s.ContactPhone,
-        s.LogoKey,
-        s.PrimaryColor,
-        s.IsDemo,
-        s.Version);
 
     // Prices have no currency of their own. Changing to a currency with another number of decimals would change
     // what every stored price means (1999 is 19.99 in euro and 1999 in yen), so it is refused while variants exist.

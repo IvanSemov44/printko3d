@@ -184,6 +184,22 @@ internal sealed class CatalogQueries(StorefrontDbContext context) : ICatalogQuer
                 s.IsDemo))
             .FirstOrDefaultAsync(cancellationToken);
 
+    public Task<StoreSettingsAdminDto?> GetAdminStoreSettingsAsync(CancellationToken cancellationToken) =>
+        context.StoreSettings
+            .AsNoTracking()
+            .Where(s => s.Id == StoreSettings.SingletonId)
+            .Select(s => new StoreSettingsAdminDto(
+                s.StoreName,
+                s.DefaultCurrency,
+                s.DefaultLocale,
+                s.ContactEmail,
+                s.ContactPhone,
+                s.LogoKey,
+                s.PrimaryColor,
+                s.IsDemo,
+                s.Version))
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<SitemapEntryDto>> GetSitemapEntriesAsync(int limit, CancellationToken cancellationToken)
     {
         // Slugs are plain, but a path is built for an address, so each part is escaped.
