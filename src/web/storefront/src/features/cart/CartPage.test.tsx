@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findAccessibilityViolations } from '../../testing/axe';
 import { fakeServer } from '../../testing/fakeCartServer';
@@ -39,6 +40,7 @@ function robots(): string | null {
   return document.head.querySelector('meta[name="robots"]')?.getAttribute('content') ?? null;
 }
 
+/** The subtotal has no role or label of its own: it is the text next to "Междинна сума". */
 function sum(page: HTMLElement): string {
   return plain(page.querySelector('.cart-summary strong')?.textContent ?? '');
 }
@@ -96,6 +98,7 @@ describe('cart page', () => {
       categories: () => Response.json(categoriesFixture()),
       cart: (url, init) => (failing ? Response.json({}, { status: 500 }) : server.cart(url, init)),
     });
+    const user = userEvent.setup();
     renderApp('/cart');
 
     const page = await findContent();
@@ -103,7 +106,7 @@ describe('cart page', () => {
       'Количката не може да се зареди в момента',
     );
     failing = false;
-    fireEvent.click(within(page).getByRole('button', { name: 'Опитай пак' }));
+    await user.click(within(page).getByRole('button', { name: 'Опитай пак' }));
 
     expect(await within(page).findAllByRole('listitem')).toHaveLength(2);
   });
@@ -111,10 +114,11 @@ describe('cart page', () => {
   it('changes a quantity and shows the new sum from the server', async () => {
     const server = fakeServer({ initial: LINES });
     stub(server);
+    const user = userEvent.setup();
     renderApp('/cart');
     const page = await findContent();
 
-    fireEvent.click(await within(page).findByRole('button', { name: /^Увеличи .*Puzzle/ }));
+    await user.click(await within(page).findByRole('button', { name: /^Увеличи .*Puzzle/ }));
 
     await waitFor(() => {
       expect(sum(page)).toContain('65,00');
@@ -128,15 +132,16 @@ describe('cart page', () => {
     it('asks first, and "No" sends nothing and gives the focus back to the first button', async () => {
       const server = fakeServer({ initial: LINES });
       stub(server);
+      const user = userEvent.setup();
       renderApp('/cart');
       const page = await findContent();
 
-      fireEvent.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
+      await user.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
 
       expect(within(page).getByText('Да изчистим ли цялата количка?')).toBeInTheDocument();
       const no = within(page).getByRole('button', { name: 'Не, остави я' });
       expect(no).toHaveFocus();
-      fireEvent.click(no);
+      await user.click(no);
       expect(within(page).getByRole('button', { name: 'Изчисти количката' })).toHaveFocus();
       expect(server.requests.filter((request) => request.method === 'DELETE')).toHaveLength(0);
       expect(within(page).getAllByRole('listitem')).toHaveLength(2);
@@ -145,11 +150,12 @@ describe('cart page', () => {
     it('empties the cart after "Yes", with the header against cross-site requests', async () => {
       const server = fakeServer({ initial: LINES });
       stub(server);
+      const user = userEvent.setup();
       renderApp('/cart');
       const page = await findContent();
 
-      fireEvent.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
-      fireEvent.click(within(page).getByRole('button', { name: 'Да, изчисти' }));
+      await user.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
+      await user.click(within(page).getByRole('button', { name: 'Да, изчисти' }));
 
       expect(await within(page).findByText('Количката е празна')).toBeInTheDocument();
       const clear = server.requests.find((request) => request.method === 'DELETE');
@@ -181,14 +187,15 @@ describe('cart page', () => {
           return server.cart(url, init);
         },
       });
+      const user = userEvent.setup();
       renderApp('/cart');
       const page = await findContent();
-      fireEvent.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
+      await user.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
       const yes = within(page).getByRole('button', { name: 'Да, изчисти' });
 
-      fireEvent.click(yes);
+      await user.click(yes);
       await within(page).findByRole('button', { name: 'Изчиства се…' });
-      fireEvent.click(yes);
+      await user.click(yes);
       answer();
 
       expect(await within(page).findByText('Количката е празна')).toBeInTheDocument();
@@ -202,11 +209,12 @@ describe('cart page', () => {
           failWith: Response.json({ code: 'db.exploded', detail: 'secret' }, { status: 500 }),
         }),
       );
+      const user = userEvent.setup();
       renderApp('/cart');
       const page = await findContent();
 
-      fireEvent.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
-      fireEvent.click(within(page).getByRole('button', { name: 'Да, изчисти' }));
+      await user.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
+      await user.click(within(page).getByRole('button', { name: 'Да, изчисти' }));
 
       const alert = await within(page).findByRole('alert');
       expect(alert).toHaveTextContent('Количката не можа да се обнови');
@@ -218,6 +226,7 @@ describe('cart page', () => {
   describe('cart button in the header', () => {
     it('is a link to the page on the cart page, and a button that opens the panel elsewhere', async () => {
       stub(fakeServer({ initial: LINES }));
+      const user = userEvent.setup();
       renderApp('/cart');
 
       const link = await within(await screen.findByRole('banner')).findByRole('link', {
@@ -226,15 +235,16 @@ describe('cart page', () => {
 
       expect(link).toHaveAttribute('href', '/cart');
       expect(link).toHaveAttribute('aria-current', 'page');
-      fireEvent.click(link);
+      await user.click(link);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
 
     it('opens the panel on another page', async () => {
       stub(fakeServer({ initial: LINES }));
+      const user = userEvent.setup();
       renderApp('/products/dragon');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Количка, 3 артикула' }));
+      await user.click(await screen.findByRole('button', { name: 'Количка, 3 артикула' }));
 
       expect(await screen.findByRole('dialog', { name: 'Количка' })).toBeInTheDocument();
     });
@@ -259,9 +269,10 @@ describe('cart page', () => {
 
     it('has no violations while the question about clearing is shown', async () => {
       stub(fakeServer({ initial: LINES }));
+      const user = userEvent.setup();
       renderApp('/cart');
       const page = await findContent();
-      fireEvent.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
+      await user.click(await within(page).findByRole('button', { name: 'Изчисти количката' }));
 
       expect(await findAccessibilityViolations()).toEqual([]);
     });

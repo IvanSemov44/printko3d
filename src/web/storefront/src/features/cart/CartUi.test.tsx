@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findAccessibilityViolations } from '../../testing/axe';
 import {
@@ -30,6 +31,11 @@ function header(): HTMLElement {
 
 async function findPanel(): Promise<HTMLElement> {
   return screen.findByRole('dialog', { name: 'Количка' });
+}
+
+/** The subtotal has no role or label of its own: it is the text next to "Междинна сума". */
+function subtotal(panel: HTMLElement): string {
+  return plain(panel.querySelector('.cart-subtotal strong')?.textContent ?? '');
 }
 
 describe('cart in the shop', () => {
@@ -70,9 +76,10 @@ describe('cart in the shop', () => {
 
     it('opens the panel', async () => {
       stub(fakeServer());
+      const user = userEvent.setup();
       renderApp('/products/dragon');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Количка, празна' }));
+      await user.click(await screen.findByRole('button', { name: 'Количка, празна' }));
 
       const panel = await findPanel();
       expect(within(panel).getByText('Количката е празна')).toBeInTheDocument();
@@ -85,15 +92,14 @@ describe('cart in the shop', () => {
       stub(server, {
         variants: [variantFixture({ id: 'v1', sku: 'DRG-S', name: 'Small', price: 1250 })],
       });
+      const user = userEvent.setup();
       renderApp('/products/dragon');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Добави в количката' }));
+      await user.click(await screen.findByRole('button', { name: 'Добави в количката' }));
 
       const panel = await findPanel();
       expect(await within(panel).findByText('Dragon')).toBeInTheDocument();
-      expect(plain(panel.querySelector('.cart-subtotal strong')?.textContent ?? '')).toContain(
-        '12,50',
-      );
+      expect(subtotal(panel)).toContain('12,50');
       const post = server.requests.find((request) => request.method === 'POST');
       expect(post?.url).toBe('/api/v1/cart/items');
       expect(post?.body).toEqual({ variantId: 'v1', quantity: 1 });
@@ -140,9 +146,10 @@ describe('cart in the shop', () => {
       ['variant.not_found', 'Този вариант вече не се продава.', 404],
     ])('says what is wrong for %s and keeps the panel closed', async (code, text, status) => {
       stub(fakeServer({ failWith: Response.json({ code }, { status }) }));
+      const user = userEvent.setup();
       renderApp('/products/dragon');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Добави в количката' }));
+      await user.click(await screen.findByRole('button', { name: 'Добави в количката' }));
 
       expect(await screen.findByRole('alert')).toHaveTextContent(text);
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -157,9 +164,10 @@ describe('cart in the shop', () => {
           ),
         }),
       );
+      const user = userEvent.setup();
       renderApp('/products/dragon');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Добави в количката' }));
+      await user.click(await screen.findByRole('button', { name: 'Добави в количката' }));
 
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent('Количката не можа да се обнови');
@@ -169,12 +177,13 @@ describe('cart in the shop', () => {
     it('can be pressed again after a failure', async () => {
       const server = fakeServer({ failWith: Response.json({ code: 'x' }, { status: 500 }) });
       stub(server);
+      const user = userEvent.setup();
       renderApp('/products/dragon');
 
       const button = await screen.findByRole('button', { name: 'Добави в количката' });
-      fireEvent.click(button);
+      await user.click(button);
       await screen.findByRole('alert');
-      fireEvent.click(button);
+      await user.click(button);
 
       await waitFor(() => {
         expect(server.requests.filter((request) => request.method === 'POST')).toHaveLength(2);
@@ -198,7 +207,7 @@ describe('cart in the shop', () => {
     ];
 
     async function openPanel(): Promise<HTMLElement> {
-      fireEvent.click(await screen.findByRole('button', { name: /^Количка, \d/ }));
+      await userEvent.setup().click(await screen.findByRole('button', { name: /^Количка, \d/ }));
       return findPanel();
     }
 
@@ -210,10 +219,9 @@ describe('cart in the shop', () => {
 
       expect(within(panel).getAllByRole('listitem')).toHaveLength(2);
       expect(within(panel).getByText('Puzzle')).toBeInTheDocument();
+      // The picture is decorative (alt=""), so it has no role to find it by.
       expect(panel.querySelector('img')).toHaveAttribute('src', 'http://img.test/demo/puzzle.jpg');
-      expect(plain(panel.querySelector('.cart-subtotal strong')?.textContent ?? '')).toContain(
-        '45,00',
-      );
+      expect(subtotal(panel)).toContain('45,00');
       expect(
         within(panel).getByText('Цената на доставката се вижда при поръчка.'),
       ).toBeInTheDocument();
@@ -230,25 +238,22 @@ describe('cart in the shop', () => {
     it('changes a quantity with the stepper and shows the answer of the server', async () => {
       const server = fakeServer({ initial: twoLines });
       stub(server);
+      const user = userEvent.setup();
       renderApp('/products/dragon');
       const panel = await openPanel();
 
-      fireEvent.click(within(panel).getByRole('button', { name: /^Увеличи .*Dragon/ }));
+      await user.click(within(panel).getByRole('button', { name: /^Увеличи .*Dragon/ }));
 
       await waitFor(() => {
         expect(
-          within(panel)
-            .getByRole('group', { name: /Dragon/ })
-            .querySelector('output'),
+          within(within(panel).getByRole('group', { name: /Dragon/ })).getByRole('status'),
         ).toHaveTextContent('3');
       });
       const put = server.requests.find((request) => request.method === 'PUT');
       expect(put?.url).toBe('/api/v1/cart/items/v1');
       expect(put?.body).toEqual({ quantity: 3 });
       expect(put?.headers.get('X-Requested-With')).toBe('XMLHttpRequest');
-      expect(plain(panel.querySelector('.cart-subtotal strong')?.textContent ?? '')).toContain(
-        '57,50',
-      );
+      expect(subtotal(panel)).toContain('57,50');
     });
 
     it('does not go below 1 and does not go above 20', async () => {
@@ -264,11 +269,12 @@ describe('cart in the shop', () => {
         ],
       });
       stub(server);
+      const user = userEvent.setup();
       renderApp('/products/dragon');
       const panel = await openPanel();
 
-      fireEvent.click(within(panel).getByRole('button', { name: /^Намали .*Dragon/ }));
-      fireEvent.click(within(panel).getByRole('button', { name: /^Увеличи .*Puzzle/ }));
+      await user.click(within(panel).getByRole('button', { name: /^Намали .*Dragon/ }));
+      await user.click(within(panel).getByRole('button', { name: /^Увеличи .*Puzzle/ }));
 
       expect(within(panel).getByRole('button', { name: /^Намали .*Dragon/ })).toHaveAttribute(
         'aria-disabled',
@@ -295,15 +301,16 @@ describe('cart in the shop', () => {
               })
             : server.cart(url, init),
       });
+      const user = userEvent.setup();
       renderApp('/products/dragon');
       const panel = await openPanel();
       const more = within(panel).getByRole('button', { name: /^Увеличи .*Dragon/ });
 
-      fireEvent.click(more);
+      await user.click(more);
       await waitFor(() => {
         expect(more).toHaveAttribute('aria-disabled', 'true');
       });
-      fireEvent.click(more);
+      await user.click(more);
       answer(Response.json(cartFixture(twoLines)));
 
       await waitFor(() => {
@@ -317,10 +324,11 @@ describe('cart in the shop', () => {
     it('removes a line and shows the empty cart after the last one', async () => {
       const server = fakeServer({ initial: [twoLines[0] as Record<string, unknown>] });
       stub(server);
+      const user = userEvent.setup();
       renderApp('/products/dragon');
       const panel = await openPanel();
 
-      fireEvent.click(within(panel).getByRole('button', { name: /^Махни .*Dragon/ }));
+      await user.click(within(panel).getByRole('button', { name: /^Махни .*Dragon/ }));
 
       expect(await within(panel).findByText('Количката е празна')).toBeInTheDocument();
       const remove = server.requests.find((request) => request.method === 'DELETE');
@@ -335,9 +343,10 @@ describe('cart in the shop', () => {
         product: () => Response.json(productDetailsFixture()),
         cart: () => Response.json({}, { status: 500 }),
       });
+      const user = userEvent.setup();
       renderApp('/products/dragon');
 
-      fireEvent.click(await screen.findByRole('button', { name: 'Количка, празна' }));
+      await user.click(await screen.findByRole('button', { name: 'Количка, празна' }));
 
       const panel = await findPanel();
       expect(await within(panel).findByRole('alert')).toHaveTextContent(
@@ -349,36 +358,31 @@ describe('cart in the shop', () => {
     it.each([
       [
         'the close button',
-        (panel: HTMLElement) => {
-          fireEvent.click(within(panel).getByRole('button', { name: 'Затвори количката' }));
-        },
+        (panel: HTMLElement) =>
+          userEvent.setup().click(within(panel).getByRole('button', { name: 'Затвори количката' })),
       ],
       [
         'Esc',
         (panel: HTMLElement) => {
+          // A browser turns Esc into "cancel" on an open dialog; jsdom does not, so the test sends the event itself.
           fireEvent(panel, new Event('cancel', { cancelable: true }));
+          return Promise.resolve();
         },
       ],
-      [
-        'a click on the dark area',
-        (panel: HTMLElement) => {
-          fireEvent.click(panel);
-        },
-      ],
+      ['a click on the dark area', (panel: HTMLElement) => userEvent.setup().click(panel)],
     ])(
       'closes with %s and gives the focus back to the control that opened it',
       async (_name, close) => {
         stub(fakeServer({ initial: twoLines }));
         renderApp('/products/dragon');
         const opener = await screen.findByRole('button', { name: /^Количка, \d/ });
-        opener.focus();
-        fireEvent.click(opener);
+        await userEvent.setup().click(opener);
         const panel = await findPanel();
         // The focus is inside the panel while it is open, as it is in a browser.
         within(panel).getByRole('button', { name: 'Затвори количката' }).focus();
         expect(opener).not.toHaveFocus();
 
-        close(panel);
+        await close(panel);
 
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         expect(opener).toHaveFocus();
@@ -387,10 +391,11 @@ describe('cart in the shop', () => {
 
     it('closes when the buyer follows a link, and the page changes', async () => {
       stub(fakeServer({ initial: twoLines }));
+      const user = userEvent.setup();
       renderApp('/products/dragon');
       const panel = await openPanel();
 
-      fireEvent.click(within(panel).getByRole('link', { name: 'Puzzle' }));
+      await user.click(within(panel).getByRole('link', { name: 'Puzzle' }));
 
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
       expect(screen.getByTestId('location')).toHaveTextContent('/products/puzzle?variant=PZL-L');
@@ -412,6 +417,7 @@ describe('cart in the shop', () => {
 
     await screen.findByRole('button', { name: 'Количка, празна' });
 
-    expect(document.querySelector('.cart-panel')).toBeNull();
+    // A closed dialog is hidden, so only { hidden: true } would find one that had been built.
+    expect(screen.queryByRole('dialog', { hidden: true })).not.toBeInTheDocument();
   });
 });

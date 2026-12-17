@@ -9,9 +9,10 @@ namespace Storefront.IntegrationTests.Architecture;
 /// </summary>
 public sealed partial class TestStyleTests
 {
-    // Task 39a, 2026-12-16. Lower these in the change that removes calls; task 39f brings fireEvent to 0.
-    private const int FireEventCeiling = 171;
-    private const int QuerySelectorCeiling = 19;
+    // Task 39a, 2026-12-16: 171 and 19; task 39f-2 (cart): 134 and 15. Lower these in the change that removes calls;
+    // task 39f brings fireEvent to 0.
+    private const int FireEventCeiling = 134;
+    private const int QuerySelectorCeiling = 15;
 
     [Fact]
     public void FireEventCalls_DoNotGrow() =>
