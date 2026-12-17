@@ -5,13 +5,14 @@ namespace Storefront.IntegrationTests.Architecture;
 /// <summary>
 /// The component tests click and type with userEvent (TW10) and find elements by role and label (TW9). The old tests
 /// still use fireEvent and querySelector (D28, D42), so the counts are held at a ceiling: a new call fails the test, and
-/// a count below the ceiling fails it too, so that the ceiling is lowered in the change that pays the debt.
+/// a count below the ceiling fails it too, so that the ceiling is lowered in the change that pays the debt. The shared
+/// helpers in each app's testing folder are counted too, so a call cannot leave the count by moving into a helper.
 /// </summary>
 public sealed partial class TestStyleTests
 {
-    // Task 39a, 2026-12-16: 171 and 19; task 39f-2 (cart): 134 and 15. Lower these in the change that removes calls;
-    // task 39f brings fireEvent to 0.
-    private const int FireEventCeiling = 134;
+    // Task 39a, 2026-12-16: 171 and 19; task 39f-2 (cart): 134 and 15; task 39f-3, with the testing folders: 139 and 15.
+    // Lower these in the change that removes calls; task 39f brings fireEvent to 0.
+    private const int FireEventCeiling = 139;
     private const int QuerySelectorCeiling = 15;
 
     [Fact]
@@ -51,7 +52,11 @@ public sealed partial class TestStyleTests
             .ToDictionary(file => file.Path, file => file.Calls);
 
     private static List<string> TestFiles() =>
-        RepositoryFiles.Find("src/web", "*.test.ts").Concat(RepositoryFiles.Find("src/web", "*.test.tsx")).Distinct().ToList();
+        RepositoryFiles.Find("src/web", "*.test.ts")
+            .Concat(RepositoryFiles.Find("src/web", "*.test.tsx"))
+            .Concat(RepositoryFiles.Find("src/web", "*.ts*").Where(path => RepositoryFiles.Relative(path).Contains("/src/testing/", StringComparison.Ordinal)))
+            .Distinct()
+            .ToList();
 
     [GeneratedRegex(@"\bfireEvent\.[a-zA-Z]+")]
     private static partial Regex FireEventCall();
