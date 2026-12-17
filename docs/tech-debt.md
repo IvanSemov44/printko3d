@@ -37,13 +37,7 @@
 
 ### Следващи
 
-Имат задача: 34d (D53, D54 и D61 от прегледа след 39). Редовете на задача [39](tasks/39-debt-after-review-38.md) (решено в прегледа след задача 38) са платени.
-
-| №   | Какво | Къде | Цена | Как се поправя | Преглед | Статус |
-| --- | --- | --- | --- | --- | --- | --- |
-| D53 | Стилът за четене е избран в [0041](decisions/0041-reading-for-screens-and-dto-after-write.md) (проекция към DTO в `*Queries`, `join` само без навигация, мапиране в паметта само за правило от домейна). Остава кодът (`GetSupplyAsync` е преместен в `CartQueries` в 34d-2): мапирането след `ToListAsync` в `CatalogQueries`, `AdminProductQueries` и `OrderQueries` не е проверено дали може да е в `Select` и няма коментар защо | `Storefront.Infrastructure/Repositories/CatalogQueries.cs`, `AdminProductQueries.cs`, `OrderQueries.cs` | С | По [0041](decisions/0041-reading-for-screens-and-dto-after-write.md): всяко мапиране след `ToListAsync` влиза в `Select` или получава коментар защо не може. Без промяна на поведението | в задача 34d | за плащане |
-| D54 | Пътят до DTO след запис е избран в [0041](decisions/0041-reading-for-screens-and-dto-after-write.md) (услугата връща DTO от същата заявка за четене). Кодът е приведен в 34d-3 до 34d-7 (настройките: `ToDto` е махнат, админ DTO-то идва от проекция; `PUT` на настройките чете с една заявка повече отпреди). Минава в платения дълг в 34d-8 | `Api/Controllers/Admin*Controller.cs`, `Application/Catalog/Services/*Service.cs`, `StoreSettingsService.cs` | С | По [0041](decisions/0041-reading-for-screens-and-dto-after-write.md): услугата връща DTO-то, контролерът връща резултата ѝ; админ DTO-то за настройките идва от проекция. По една тема на част, с броя заявки преди и след | в задача 34d | за плащане |
-| D61 | Правило 7 на 0017 („действието вика една услуга“) беше нарушено, платено в 34d-5 (варианти) и 34d-6 (снимки): осемте действия викаха `ProductVariants` или `ProductImages`, после `Product.GetAsync` за отговора. Дойде с разделянето на услугите в задача 39d; намерено от прегледа на кода след 39 (2026-12-17). Правила 6 и 7 се проверяват само при преглед: машината не познава смисъла на действието | `Storefront.Api/Controllers/AdminProductsController.cs`, `AdminProductImagesController.cs` | Н | Временно изключение. Пътят е решен в [0041](decisions/0041-reading-for-screens-and-dto-after-write.md): услугата за варианти и снимки връща DTO-то на продукта и действието вика една услуга. Плаща се с D54 | в задача 34d | за плащане |
+Няма редове с насрочена задача. D53, D54 и D61 са платени в задача [34d](tasks/34d-query-style-decision.md) ([tech-debt-paid.md](tech-debt-paid.md)).
 
 ### Когато задача пипа файла
 
