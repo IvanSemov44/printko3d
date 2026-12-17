@@ -1,0 +1,243 @@
+using System.Text.Json;
+using Storefront.Application.Assistant;
+
+namespace Storefront.UnitTests;
+
+public class AssistantLoopTests
+{
+    private static readonly AssistantCaller Guest = new AssistantCaller.Guest("cart-token-1");
+    private static readonly AssistantRequest Question = new([new ChatMessage(ChatRole.Buyer, "Do you have a red vase?")]);
+
+    [Fact]
+    public async Task Send_WhenTheModelAnswersAtOnce_ReturnsItsTextAndRunsNoTool()
+    {
+        var tool = new RecordingTool("search_products");
+        var model = new ScriptedChatModel(Text("We have three red vases."));
+        var service = CreateService(model, tool);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal(AssistantOutcome.Answered, reply.Outcome);
+        Assert.Equal("We have three red vases.", reply.Text);
+        Assert.Empty(tool.Calls);
+        Assert.Single(model.Requests);
+    }
+
+    [Fact]
+    public async Task Send_WhenTheModelAsksForATool_GivesItTheResultAndReturnsTheNextText()
+    {
+        var tool = new RecordingTool("search_products", result: new { Count = 3 });
+        var model = new ScriptedChatModel(Calls(Call("call-1", "search_products")), Text("We have three."));
+        var service = CreateService(model, tool);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal("We have three.", reply.Text);
+        var turn = Assert.Single(model.Requests[1].ToolTurns);
+        var result = Assert.Single(turn.Results);
+        Assert.Equal("call-1", result.CallId);
+        Assert.Equal("""{"count":3}""", result.Content);
+    }
+
+    [Fact]
+    public async Task Send_WhenTheModelAsksForTwoToolsAtOnce_RunsBothInOrderWithinOneTurn()
+    {
+        var search = new RecordingTool("search_products", result: "found");
+        var stock = new RecordingTool("check_stock", result: "in stock");
+        var model = new ScriptedChatModel(Calls(Call("call-1", "search_products"), Call("call-2", "check_stock")), Text("Yes."));
+        var service = CreateService(model, search, stock);
+
+        await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal(2, model.Requests.Count);
+        var turn = Assert.Single(model.Requests[1].ToolTurns);
+        Assert.Equal(["call-1", "call-2"], turn.Results.Select(result => result.CallId));
+        Assert.Equal(["\"found\"", "\"in stock\""], turn.Results.Select(result => result.Content));
+    }
+
+    [Fact]
+    public async Task Send_WhenTheModelKeepsAskingForTools_StopsAfterMaxTurnsWithoutText()
+    {
+        var tool = new RecordingTool("search_products");
+        var model = new ScriptedChatModel(
+            Calls(Call("call-1", "search_products")),
+            Calls(Call("call-2", "search_products")),
+            Calls(Call("call-3", "search_products")),
+            Text("Never reached."));
+        var service = CreateService(model, maxTurns: 3, tool);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal(AssistantOutcome.TurnLimitReached, reply.Outcome);
+        Assert.Null(reply.Text);
+        Assert.Equal(3, model.Requests.Count);
+    }
+
+    [Fact]
+    public async Task Send_OffersTheModelOnlyTheToolsTheCallerMayUse()
+    {
+        var search = new RecordingTool("search_products");
+        var orders = new RecordingTool("list_orders", availableTo: caller => caller is AssistantCaller.Admin);
+        var model = new ScriptedChatModel(Text("Hello."));
+        var service = CreateService(model, search, orders);
+
+        await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal(["search_products"], model.Requests[0].Tools.Select(tool => tool.Name));
+    }
+
+    [Theory]
+    [InlineData("list_orders")]
+    [InlineData("drop_database")]
+    public async Task Send_WhenTheModelAsksForAToolTheCallerMayNotUse_RunsNothingAndReportsItAsUnknown(string name)
+    {
+        var orders = new RecordingTool("list_orders", availableTo: caller => caller is AssistantCaller.Admin);
+        var model = new ScriptedChatModel(Calls(Call("call-1", name)), Text("I cannot do that."));
+        var service = CreateService(model, orders);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Empty(orders.Calls);
+        Assert.Equal("""{"error":"unknown_tool"}""", model.Requests[1].ToolTurns[0].Results[0].Content);
+        Assert.Equal(AssistantOutcome.Answered, reply.Outcome);
+    }
+
+    [Fact]
+    public async Task Send_WhenAToolFails_TellsTheModelOnlyThatItFailedAndGoesOn()
+    {
+        var tool = new RecordingTool("search_products", failure: new InvalidOperationException("Host=db;Password=secret"));
+        var model = new ScriptedChatModel(Calls(Call("call-1", "search_products")), Text("Please try again."));
+        var service = CreateService(model, tool);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal("""{"error":"tool_failed"}""", model.Requests[1].ToolTurns[0].Results[0].Content);
+        Assert.Equal("Please try again.", reply.Text);
+    }
+
+    [Fact]
+    public async Task Send_GivesTheToolTheCallerAndTheInputUnchanged()
+    {
+        var caller = new AssistantCaller.Customer(Guid.Parse("8d3f1a52-6c0e-4b8a-9f3e-2a7c5b1d9e40"));
+        var tool = new RecordingTool("search_products");
+        var call = Call("call-1", "search_products");
+        var model = new ScriptedChatModel(Calls(call), Text("Done."));
+        var service = CreateService(model, tool);
+
+        await service.SendAsync(Question, caller, CancellationToken.None);
+
+        var recorded = Assert.Single(tool.Calls);
+        Assert.Same(caller, recorded.Caller);
+        Assert.Equal(call.Input.GetRawText(), recorded.Input.GetRawText());
+    }
+
+    [Fact]
+    public async Task Send_ReturnsTheSumOfTheTokensOfAllCalls()
+    {
+        var tool = new RecordingTool("search_products");
+        var model = new ScriptedChatModel(
+            Calls(Call("call-1", "search_products")) with { InputTokens = 120, OutputTokens = 15 },
+            Text("Done.") with { InputTokens = 200, OutputTokens = 40 });
+        var service = CreateService(model, tool);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal(320, reply.InputTokens);
+        Assert.Equal(55, reply.OutputTokens);
+    }
+
+    [Fact]
+    public async Task Send_WhenToolsChangeTheCart_ListsTheCartOnceAndNotTheToolsThatOnlyRead()
+    {
+        var search = new RecordingTool("search_products");
+        var add = new RecordingTool("add_to_cart", changes: "cart");
+        var model = new ScriptedChatModel(
+            Calls(Call("call-1", "search_products"), Call("call-2", "add_to_cart"), Call("call-3", "add_to_cart")),
+            Text("Added."));
+        var service = CreateService(model, search, add);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal(["cart"], reply.Changed);
+    }
+
+    [Fact]
+    public async Task Send_WithACancelledToken_PassesTheTokenToTheModel()
+    {
+        var model = new ScriptedChatModel(Text("Never sent."));
+        var service = CreateService(model);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => service.SendAsync(Question, Guest, new CancellationToken(canceled: true)));
+    }
+
+    [Fact]
+    public async Task Send_WhenAToolIsCancelled_StopsInsteadOfReportingAFailure()
+    {
+        var tool = new RecordingTool("search_products", failure: new OperationCanceledException());
+        var model = new ScriptedChatModel(Calls(Call("call-1", "search_products")), Text("Never reached."));
+        var service = CreateService(model, tool);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => service.SendAsync(Question, Guest, CancellationToken.None));
+        Assert.Single(model.Requests);
+    }
+
+    private static AssistantService CreateService(IChatModel model, params IAssistantTool[] tools) =>
+        CreateService(model, maxTurns: 5, tools);
+
+    private static AssistantService CreateService(IChatModel model, int maxTurns, params IAssistantTool[] tools) =>
+        new(model, tools, new AssistantOptions { MaxTurns = maxTurns });
+
+    private static ChatModelReply Text(string text) => new(text, [], 0, 0);
+
+    private static ChatModelReply Calls(params ToolCall[] calls) => new(null, calls, 0, 0);
+
+    private static ToolCall Call(string id, string name) =>
+        new(id, name, JsonSerializer.SerializeToElement(new { query = "red vase" }));
+
+    /// <summary>Answers with the given replies in order, like a model would, and keeps every request it got.</summary>
+    private sealed class ScriptedChatModel(params ChatModelReply[] replies) : IChatModel
+    {
+        private readonly Queue<ChatModelReply> _replies = new(replies);
+
+        public List<ChatModelRequest> Requests { get; } = [];
+
+        public Task<ChatModelReply> CompleteAsync(ChatModelRequest request, CancellationToken cancellationToken)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            Requests.Add(request);
+            return _replies.TryDequeue(out var reply)
+                ? Task.FromResult(reply)
+                : throw new InvalidOperationException("The script has no more replies.");
+        }
+    }
+
+    private sealed record ToolRun(JsonElement Input, AssistantCaller Caller);
+
+    private sealed class RecordingTool(
+        string name,
+        string? changes = null,
+        Func<AssistantCaller, bool>? availableTo = null,
+        object? result = null,
+        Exception? failure = null) : IAssistantTool
+    {
+        public List<ToolRun> Calls { get; } = [];
+
+        public string Name => name;
+
+        public string Description => $"The test tool {name}.";
+
+        public JsonElement InputSchema { get; } = JsonSerializer.SerializeToElement(new { type = "object" });
+
+        public string? Changes => changes;
+
+        public bool IsAvailableTo(AssistantCaller caller) => availableTo?.Invoke(caller) ?? true;
+
+        public Task<object> ExecuteAsync(JsonElement input, AssistantCaller caller, CancellationToken cancellationToken)
+        {
+            Calls.Add(new ToolRun(input, caller));
+            return failure is null ? Task.FromResult(result ?? new { Ok = true }) : Task.FromException<object>(failure);
+        }
+    }
+}
