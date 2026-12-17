@@ -66,3 +66,4 @@
 - [0039 – Клиентски акаунти: парола и социален вход, отделно от администратора](0039-customer-accounts-password-and-social-login.md)
 - [0040 – Форми с react-hook-form и схеми от zod](0040-forms-react-hook-form-zod.md)
 - [0041 – Четене за екран и DTO след запис](0041-reading-for-screens-and-dto-after-write.md)
+- [0042 – AI помощник зад `IChatModel`, изключен по подразбиране, с дневен таван](0042-ai-assistant-behind-a-provider-off-by-default.md)

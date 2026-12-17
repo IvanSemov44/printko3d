@@ -1,6 +1,6 @@
 # AI чат в Принтко 3Д: идея и план
 
-Статус: **идея** (2026-12-17). Това не е решение и не е задача. От него по-късно се изваждат решение в `docs/decisions` (0042, защото 0041 вече е заето) и задачи по шаблона от [CLAUDE.md](../../CLAUDE.md). Докато това не стане, важат [requirements.md](../requirements.md) и [project-start.md](../project-start.md), където AI е извън версия 1.
+Статус: **план** (2026-12-17). Това не е решение и не е задача. Решението е [0042](../decisions/0042-ai-assistant-behind-a-provider-off-by-default.md), а от плана се изваждат задачи по шаблона от [CLAUDE.md](../../CLAUDE.md). При разлика важат решението и [requirements.md](../requirements.md).
 
 ## 1. Цел
 
@@ -287,6 +287,6 @@ flowchart LR
 ## 14. Свързани решения и документи
 
 - [0027](../decisions/0027-server-side-cart-with-anonymous-cookie.md) количка с бисквитка; [0032](../decisions/0032-guest-order-keeps-copies-and-a-random-number.md) поръчка като гост; [0035](../decisions/0035-payment-behind-a-provider-with-signed-messages.md) плащане зад доставчик; [0036](../decisions/0036-order-statuses-outgoing-email-queue-and-order-lookup.md) „Поръчката ми“; [0039](../decisions/0039-customer-accounts-password-and-social-login.md) акаунти; [0018](../decisions/0018-product-images-in-s3-compatible-storage.md) хранилище; [0014](../decisions/0014-admin-session-cookie-through-panel-proxy.md) бисквитки и CSRF.
-- [requirements.md](../requirements.md): AI генерацията е извън версия 1; трябва да се обнови с решение 0042 (задача 0a).
+- [requirements.md](../requirements.md): обновен с решение 0042: чатът и помощникът са в обхвата, изключени по подразбиране, а генерирането остава извън версия 1.
 - [project-start.md](../project-start.md): идеята „попълване на формата на продукт от файл“ и задачи 31–33 преди продукция.
 - [security.md](../handbook/security.md) и правило 7 от [CLAUDE.md](../../CLAUDE.md).
