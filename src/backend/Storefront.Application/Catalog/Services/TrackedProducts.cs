@@ -1,5 +1,4 @@
 using Storefront.Application.Contracts;
-using Storefront.Application.Exceptions;
 using Storefront.Domain.Catalog;
 
 namespace Storefront.Application.Catalog;
@@ -12,8 +11,5 @@ internal static class TrackedProducts
         Guid productId,
         CancellationToken cancellationToken) =>
         await repositories.Product.GetByIdAsync(productId, trackChanges: true, cancellationToken)
-            ?? throw NotFound(productId);
-
-    public static NotFoundException NotFound(Guid id) =>
-        new($"Product {id} was not found.", "product.not_found");
+            ?? throw CatalogNotFound.Product(productId);
 }

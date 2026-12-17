@@ -107,7 +107,7 @@ internal sealed class ProductService(IRepositoryManager repositories) : IProduct
 
     public async Task<ProductAdminDto> GetAsync(Guid productId, CancellationToken cancellationToken) =>
         await repositories.Catalog.GetAdminProductAsync(productId, cancellationToken)
-            ?? throw TrackedProducts.NotFound(productId);
+            ?? throw CatalogNotFound.Product(productId);
 
     private Task<Product> GetTrackedProductAsync(Guid productId, CancellationToken cancellationToken) =>
         TrackedProducts.GetAsync(repositories, productId, cancellationToken);
