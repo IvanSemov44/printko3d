@@ -110,8 +110,8 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> AddVariant(
         Guid id, CreateVariantRequest request, CancellationToken cancellationToken)
     {
-        await services.ProductVariants.AddVariantAsync(id, request.ToModel(), cancellationToken);
-        return CreatedAtAction(nameof(Get), new { id }, await services.Product.GetAsync(id, cancellationToken));
+        var product = await services.ProductVariants.AddVariantAsync(id, request.ToModel(), cancellationToken);
+        return CreatedAtAction(nameof(Get), new { id }, product);
     }
 
     /// <summary>Replaces the editable fields of a variant and returns the product with all its variants.</summary>
@@ -126,8 +126,7 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> UpdateVariant(
         Guid id, Guid variantId, UpdateVariantRequest request, CancellationToken cancellationToken)
     {
-        await services.ProductVariants.UpdateVariantAsync(id, variantId, request.ToModel(), cancellationToken);
-        return Ok(await services.Product.GetAsync(id, cancellationToken));
+        return Ok(await services.ProductVariants.UpdateVariantAsync(id, variantId, request.ToModel(), cancellationToken));
     }
 
     /// <summary>Shows or hides a variant in the shop. The last active variant of a published product cannot be hidden.</summary>
@@ -142,8 +141,7 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> SetVariantActive(
         Guid id, Guid variantId, SetVariantActiveRequest request, CancellationToken cancellationToken)
     {
-        await services.ProductVariants.SetVariantActiveAsync(id, variantId, request.IsActive, cancellationToken);
-        return Ok(await services.Product.GetAsync(id, cancellationToken));
+        return Ok(await services.ProductVariants.SetVariantActiveAsync(id, variantId, request.IsActive, cancellationToken));
     }
 
     /// <summary>Moves a variant one place up or down and renumbers the variants of the product 0, 1, 2... Returns the product.</summary>
@@ -157,7 +155,6 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> MoveVariant(
         Guid id, Guid variantId, MoveVariantRequest request, CancellationToken cancellationToken)
     {
-        await services.ProductVariants.MoveVariantAsync(id, variantId, request.Direction, cancellationToken);
-        return Ok(await services.Product.GetAsync(id, cancellationToken));
+        return Ok(await services.ProductVariants.MoveVariantAsync(id, variantId, request.Direction, cancellationToken));
     }
 }

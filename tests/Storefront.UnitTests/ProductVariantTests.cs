@@ -24,6 +24,17 @@ public sealed class ProductVariantTests : ProductManagementTestBase
     }
 
     [Fact]
+    public async Task AddVariant_ReturnsTheProductWithTheNewVariant()
+    {
+        var id = await CreateProductAsync();
+
+        var product = await _services.ProductVariants.AddVariantAsync(id, Variant("SKU-1"), default);
+
+        Assert.Equal(id, product.Id);
+        Assert.Equal(Stored(id).Variants.Single().Id, Assert.Single(product.Variants).Id);
+    }
+
+    [Fact]
     public async Task AddVariant_WithASkuUsedByAnotherProduct_IsAConflictWithTheVariantCode()
     {
         var first = await CreateProductAsync("dragon");
@@ -179,10 +190,11 @@ public sealed class ProductVariantTests : ProductManagementTestBase
         await _services.ProductVariants.AddVariantAsync(id, Variant("SKU-1"), default);
         var variant = Stored(id).Variants.Single();
 
-        await _services.ProductVariants.UpdateVariantAsync(
+        var product = await _services.ProductVariants.UpdateVariantAsync(
             id, variant.Id, new UpdateVariant("SKU-1", "Red", 250, 20, 300, 9), default);
 
         Assert.Equal("Red", variant.Name);
+        Assert.Equal("Red", Assert.Single(product.Variants).Name);
         Assert.Equal(250, variant.Price);
         Assert.Equal(300, variant.CompareAtPrice);
         Assert.Equal(9, variant.StockQuantity);

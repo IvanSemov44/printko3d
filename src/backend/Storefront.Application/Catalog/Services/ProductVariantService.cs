@@ -1,3 +1,4 @@
+using Storefront.Application.Catalog.Queries;
 using Storefront.Application.Contracts;
 using Storefront.Application.Exceptions;
 using Storefront.Domain.Catalog;
@@ -6,7 +7,8 @@ namespace Storefront.Application.Catalog;
 
 internal sealed class ProductVariantService(IRepositoryManager repositories) : IProductVariantService
 {
-    public async Task<Guid> AddVariantAsync(Guid productId, NewVariant input, CancellationToken cancellationToken)
+    public async Task<ProductAdminDto> AddVariantAsync(
+        Guid productId, NewVariant input, CancellationToken cancellationToken)
     {
         var product = await TrackedProducts.GetAsync(repositories, productId, cancellationToken);
         var fields = VariantFields.From(input);
@@ -23,10 +25,10 @@ internal sealed class ProductVariantService(IRepositoryManager repositories) : I
         fields.ApplyTo(variant);
         product.Variants.Add(variant);
         await repositories.SaveAsync(cancellationToken);
-        return variant.Id;
+        return await AdminProductReads.GetAsync(repositories, productId, cancellationToken);
     }
 
-    public async Task UpdateVariantAsync(
+    public async Task<ProductAdminDto> UpdateVariantAsync(
         Guid productId,
         Guid variantId,
         UpdateVariant input,
@@ -43,9 +45,10 @@ internal sealed class ProductVariantService(IRepositoryManager repositories) : I
 
         fields.ApplyTo(variant);
         await repositories.SaveAsync(cancellationToken);
+        return await AdminProductReads.GetAsync(repositories, productId, cancellationToken);
     }
 
-    public async Task SetVariantActiveAsync(
+    public async Task<ProductAdminDto> SetVariantActiveAsync(
         Guid productId,
         Guid variantId,
         bool isActive,
@@ -65,9 +68,10 @@ internal sealed class ProductVariantService(IRepositoryManager repositories) : I
 
         variant.IsActive = isActive;
         await repositories.SaveAsync(cancellationToken);
+        return await AdminProductReads.GetAsync(repositories, productId, cancellationToken);
     }
 
-    public async Task MoveVariantAsync(
+    public async Task<ProductAdminDto> MoveVariantAsync(
         Guid productId,
         Guid variantId,
         MoveDirection direction,
@@ -95,6 +99,7 @@ internal sealed class ProductVariantService(IRepositoryManager repositories) : I
         }
 
         await repositories.SaveAsync(cancellationToken);
+        return await AdminProductReads.GetAsync(repositories, productId, cancellationToken);
     }
 
     private static ProductVariant FindVariant(Product product, Guid variantId) =>

@@ -104,7 +104,7 @@ public sealed class DemoDataSeeder(
         var variantIds = new List<Guid>();
         foreach (var variant in plan.Variants)
         {
-            variantIds.Add(await services.ProductVariants.AddVariantAsync(
+            var withVariant = await services.ProductVariants.AddVariantAsync(
                 productId,
                 new NewVariant(
                     variant.Sku,
@@ -115,7 +115,8 @@ public sealed class DemoDataSeeder(
                     variant.StockQuantity,
                     variant.Attributes,
                     SortOrder: variant.SortOrder),
-                cancellationToken));
+                cancellationToken);
+            variantIds.Add(withVariant.Variants.Single(v => v.Sku == variant.Sku).Id);
         }
 
         // The first image is the primary one. With several variants, the other images belong to the first two.
