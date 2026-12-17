@@ -10,7 +10,7 @@ internal sealed class CategoryService(IRepositoryManager repositories) : ICatego
     private const int NameMaxLength = 200;
     private const int DescriptionMaxLength = 2000;
 
-    public async Task<Guid> CreateAsync(NewCategory input, CancellationToken cancellationToken)
+    public async Task<CategoryAdminDto> CreateAsync(NewCategory input, CancellationToken cancellationToken)
     {
         ValidateFields(input.Name, input.Slug, input.Description, input.SortOrder);
         await EnsureSlugIsFreeAsync(input.Slug, exceptId: null, cancellationToken);
@@ -28,10 +28,10 @@ internal sealed class CategoryService(IRepositoryManager repositories) : ICatego
         };
         repositories.Category.Create(category);
         await repositories.SaveAsync(cancellationToken);
-        return category.Id;
+        return await GetAsync(category.Id, cancellationToken);
     }
 
-    public async Task UpdateAsync(Guid id, UpdateCategory input, CancellationToken cancellationToken)
+    public async Task<CategoryAdminDto> UpdateAsync(Guid id, UpdateCategory input, CancellationToken cancellationToken)
     {
         ValidateFields(input.Name, input.Slug, input.Description, input.SortOrder);
         var category = await FindAsync(id, cancellationToken);
@@ -54,17 +54,19 @@ internal sealed class CategoryService(IRepositoryManager repositories) : ICatego
         category.SortOrder = input.SortOrder;
         category.IsActive = input.IsActive;
         await repositories.SaveAsync(cancellationToken);
+        return await GetAsync(id, cancellationToken);
     }
 
-    public async Task SetActiveAsync(Guid id, bool isActive, uint version, CancellationToken cancellationToken)
+    public async Task<CategoryAdminDto> SetActiveAsync(Guid id, bool isActive, uint version, CancellationToken cancellationToken)
     {
         var category = await FindAsync(id, cancellationToken);
         repositories.Category.ExpectVersion(category, version);
         category.IsActive = isActive;
         await repositories.SaveAsync(cancellationToken);
+        return await GetAsync(id, cancellationToken);
     }
 
-    public async Task MoveAsync(Guid id, MoveDirection direction, uint version, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<CategoryAdminDto>> MoveAsync(Guid id, MoveDirection direction, uint version, CancellationToken cancellationToken)
     {
         var category = await FindAsync(id, cancellationToken);
         repositories.Category.ExpectVersion(category, version);
@@ -88,6 +90,7 @@ internal sealed class CategoryService(IRepositoryManager repositories) : ICatego
         }
 
         await repositories.SaveAsync(cancellationToken);
+        return await GetAllAsync(cancellationToken);
     }
 
     public Task<IReadOnlyList<CategoryAdminDto>> GetAllAsync(CancellationToken cancellationToken) =>

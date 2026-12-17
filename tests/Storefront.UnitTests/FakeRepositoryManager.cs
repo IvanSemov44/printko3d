@@ -41,7 +41,7 @@ internal sealed class FakeRepositoryManager : IRepositoryManager
 
     public int CartDeleteCalls => _cart.DeleteCalls;
 
-    public ICatalogQueries Catalog => throw new NotSupportedException("Read queries are covered by the integration tests.");
+    public ICatalogQueries Catalog => new FakeCatalogQueries(_category.Items);
 
     public List<StoreSettings> Settings => _storeSettings.Items;
 

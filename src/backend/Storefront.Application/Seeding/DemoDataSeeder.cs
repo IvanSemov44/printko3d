@@ -40,9 +40,10 @@ public sealed class DemoDataSeeder(
                 continue;
             }
 
-            categoryIds[category.Slug] = await services.Category.CreateAsync(
+            var created = await services.Category.CreateAsync(
                 new NewCategory(category.Name, category.Slug, null, category.Description, null, category.SortOrder),
                 cancellationToken);
+            categoryIds[category.Slug] = created.Id;
             categoriesCreated++;
         }
 

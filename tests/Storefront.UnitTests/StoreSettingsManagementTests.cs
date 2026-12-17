@@ -281,7 +281,7 @@ public sealed class StoreSettingsManagementTests
     private async Task AddVariantAsync()
     {
         var services = new ServiceManager(_repositories, new FakeImageStorage());
-        var categoryId = await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+        var categoryId = (await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
         var productId = await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock), default);
         await services.ProductVariants.AddVariantAsync(productId, new NewVariant("SKU-1", "Blue", 1999, 10, StockQuantity: 5), default);

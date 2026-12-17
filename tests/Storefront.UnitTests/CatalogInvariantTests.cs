@@ -19,7 +19,7 @@ public sealed class CatalogInvariantTests
 
     private async Task<Guid> CreateCategoryAsync()
     {
-        var id = await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+        var id = (await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
         return id;
     }
 
@@ -109,7 +109,7 @@ public sealed class CatalogInvariantTests
     public async Task Category_UnderASubcategory_IsRejected()
     {
         var rootId = await CreateCategoryAsync();
-        var childId = await _services.Category.CreateAsync(new NewCategory("Child", "child", rootId), default);
+        var childId = (await _services.Category.CreateAsync(new NewCategory("Child", "child", rootId), default)).Id;
 
         await Assert.ThrowsAsync<ValidationFailedException>(
             () => _services.Category.CreateAsync(new NewCategory("Grandchild", "grandchild", childId), default));
@@ -120,7 +120,7 @@ public sealed class CatalogInvariantTests
     {
         var rootId = await CreateCategoryAsync();
 
-        var childId = await _services.Category.CreateAsync(new NewCategory("Child", "child", rootId), default);
+        var childId = (await _services.Category.CreateAsync(new NewCategory("Child", "child", rootId), default)).Id;
 
         Assert.Equal(rootId, _repositories.Categories.Single(c => c.Id == childId).ParentId);
     }

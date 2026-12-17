@@ -17,7 +17,7 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider.GetRequiredService<IServiceManager>();
 
-        var categoryId = await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+        var categoryId = (await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
         var productId = await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock),
             default);
@@ -40,7 +40,7 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
         await using var factory = new ApiFactory(database.ConnectionString);
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider.GetRequiredService<IServiceManager>();
-        var categoryId = await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+        var categoryId = (await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
         var productId = await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock),
             default);
@@ -59,7 +59,7 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
         await using var factory = new ApiFactory(database.ConnectionString);
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider.GetRequiredService<IServiceManager>();
-        var categoryId = await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+        var categoryId = (await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
         await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock),
             default);
@@ -97,7 +97,7 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
         await using var factory = new ApiFactory(database.ConnectionString);
         await using var scope = factory.Services.CreateAsyncScope();
         var services = scope.ServiceProvider.GetRequiredService<IServiceManager>();
-        var categoryId = await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+        var categoryId = (await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
         var first = await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock),
             default);

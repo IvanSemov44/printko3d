@@ -17,7 +17,7 @@ public abstract class ProductManagementTestBase
     {
         if (_categoryId == Guid.Empty)
         {
-            _categoryId = await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+            _categoryId = (await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
         }
 
         return _categoryId;

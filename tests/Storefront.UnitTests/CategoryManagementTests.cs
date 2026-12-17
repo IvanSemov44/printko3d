@@ -89,6 +89,17 @@ public sealed class CategoryManagementTests
     }
 
     [Fact]
+    public async Task Create_ReturnsTheSavedCategory()
+    {
+        var created = await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+
+        var saved = Assert.Single(_repositories.Categories);
+        Assert.Equal(saved.Id, created.Id);
+        Assert.Equal("figures", created.Slug);
+        Assert.Equal(1, _repositories.SaveCount);
+    }
+
+    [Fact]
     public async Task Create_WithATakenSlug_IsAConflictWithACode()
     {
         Add("figures");
@@ -142,6 +153,17 @@ public sealed class CategoryManagementTests
         Assert.False(category.IsActive);
         Assert.Equal("categories/figures.jpg", category.ImageKey);
         Assert.Equal(1, _repositories.SaveCount);
+    }
+
+    [Fact]
+    public async Task Update_ReturnsTheCategoryAsSaved()
+    {
+        var category = Add("figures");
+
+        var updated = await _services.Category.UpdateAsync(category.Id, Edit(category, name: "New name"), default);
+
+        Assert.Equal(category.Id, updated.Id);
+        Assert.Equal("New name", updated.Name);
     }
 
     [Fact]
@@ -286,9 +308,10 @@ public sealed class CategoryManagementTests
     {
         var category = Add("figures", isActive: false);
 
-        await _services.Category.SetActiveAsync(category.Id, true, category.Version, default);
+        var activated = await _services.Category.SetActiveAsync(category.Id, true, category.Version, default);
 
         Assert.True(category.IsActive);
+        Assert.True(activated.IsActive);
     }
 
     [Fact]
@@ -318,9 +341,10 @@ public sealed class CategoryManagementTests
         var b = Add("b", sortOrder: 1);
         Add("c", sortOrder: 2);
 
-        await _services.Category.MoveAsync(b.Id, MoveDirection.Up, b.Version, default);
+        var all = await _services.Category.MoveAsync(b.Id, MoveDirection.Up, b.Version, default);
 
         Assert.Equal(["b", "a", "c"], Order(_repositories.Categories));
+        Assert.Equal(["b", "a", "c"], all.Select(c => c.Slug));
     }
 
     [Fact]

@@ -43,9 +43,8 @@ public sealed class AdminCategoriesController(IServiceManager services) : Contro
     public async Task<ActionResult<CategoryAdminDto>> Create(
         CreateCategoryRequest request, CancellationToken cancellationToken)
     {
-        var id = await services.Category.CreateAsync(request.ToModel(), cancellationToken);
-        var created = await services.Category.GetAsync(id, cancellationToken);
-        return CreatedAtAction(nameof(Get), new { id }, created);
+        var created = await services.Category.CreateAsync(request.ToModel(), cancellationToken);
+        return CreatedAtAction(nameof(Get), new { id = created.Id }, created);
     }
 
     /// <summary>Replaces the editable fields and returns the category with its new version (200, not 204: the panel needs the new version).</summary>
@@ -60,8 +59,7 @@ public sealed class AdminCategoriesController(IServiceManager services) : Contro
     public async Task<ActionResult<CategoryAdminDto>> Update(
         Guid id, UpdateCategoryRequest request, CancellationToken cancellationToken)
     {
-        await services.Category.UpdateAsync(id, request.ToModel(), cancellationToken);
-        return Ok(await services.Category.GetAsync(id, cancellationToken));
+        return Ok(await services.Category.UpdateAsync(id, request.ToModel(), cancellationToken));
     }
 
     /// <summary>Shows the category in the shop again (its parent must be active as well for it to appear).</summary>
@@ -75,8 +73,7 @@ public sealed class AdminCategoriesController(IServiceManager services) : Contro
     public async Task<ActionResult<CategoryAdminDto>> Activate(
         Guid id, CategoryVersionRequest request, CancellationToken cancellationToken)
     {
-        await services.Category.SetActiveAsync(id, true, request.Version, cancellationToken);
-        return Ok(await services.Category.GetAsync(id, cancellationToken));
+        return Ok(await services.Category.SetActiveAsync(id, true, request.Version, cancellationToken));
     }
 
     /// <summary>Hides the category from the shop. Its products and subcategories stay in the database and are hidden too.</summary>
@@ -90,8 +87,7 @@ public sealed class AdminCategoriesController(IServiceManager services) : Contro
     public async Task<ActionResult<CategoryAdminDto>> Deactivate(
         Guid id, CategoryVersionRequest request, CancellationToken cancellationToken)
     {
-        await services.Category.SetActiveAsync(id, false, request.Version, cancellationToken);
-        return Ok(await services.Category.GetAsync(id, cancellationToken));
+        return Ok(await services.Category.SetActiveAsync(id, false, request.Version, cancellationToken));
     }
 
     /// <summary>Moves the category one place up or down among the categories with the same parent, and renumbers that group 0, 1, 2... Returns the whole list with the new versions.</summary>
@@ -106,7 +102,6 @@ public sealed class AdminCategoriesController(IServiceManager services) : Contro
     public async Task<ActionResult<IReadOnlyList<CategoryAdminDto>>> Move(
         Guid id, MoveCategoryRequest request, CancellationToken cancellationToken)
     {
-        await services.Category.MoveAsync(id, request.Direction, request.Version, cancellationToken);
-        return Ok(await services.Category.GetAllAsync(cancellationToken));
+        return Ok(await services.Category.MoveAsync(id, request.Direction, request.Version, cancellationToken));
     }
 }

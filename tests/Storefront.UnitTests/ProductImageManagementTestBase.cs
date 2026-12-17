@@ -35,7 +35,7 @@ public abstract class ProductImageManagementTestBase
     private protected async Task<Guid> CreateProductAsync(string slug = "dragon", string sku = "SKU-1")
     {
         var categoryId = _repositories.Categories.FirstOrDefault()?.Id
-            ?? await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
+            ?? (await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
         var productId = await _services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", slug, "Short", "Long", FulfilmentType.InStock),
             default);
