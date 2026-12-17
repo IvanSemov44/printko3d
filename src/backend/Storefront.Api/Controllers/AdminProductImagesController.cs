@@ -36,8 +36,7 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
         Guid id, [FromForm] UploadImageRequest request, CancellationToken cancellationToken)
     {
         await using var content = request.File.OpenReadStream();
-        await services.ProductImages.UploadImageAsync(id, request.ToModel(content), cancellationToken);
-        var product = await services.Product.GetAsync(id, cancellationToken);
+        var product = await services.ProductImages.UploadImageAsync(id, request.ToModel(content), cancellationToken);
         return CreatedAtAction(nameof(AdminProductsController.Get), "AdminProducts", new { id }, product);
     }
 
@@ -52,8 +51,7 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
     public async Task<ActionResult<ProductAdminDto>> Update(
         Guid id, Guid imageId, UpdateImageRequest request, CancellationToken cancellationToken)
     {
-        await services.ProductImages.UpdateImageAsync(id, imageId, request.ToModel(), cancellationToken);
-        return Ok(await services.Product.GetAsync(id, cancellationToken));
+        return Ok(await services.ProductImages.UpdateImageAsync(id, imageId, request.ToModel(), cancellationToken));
     }
 
     /// <summary>Makes the image the primary one. The old primary image becomes an ordinary one.</summary>
@@ -67,8 +65,7 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
     public async Task<ActionResult<ProductAdminDto>> SetPrimary(
         Guid id, Guid imageId, CancellationToken cancellationToken)
     {
-        await services.ProductImages.SetPrimaryImageAsync(id, imageId, cancellationToken);
-        return Ok(await services.Product.GetAsync(id, cancellationToken));
+        return Ok(await services.ProductImages.SetPrimaryImageAsync(id, imageId, cancellationToken));
     }
 
     /// <summary>Moves an image one place up or down and renumbers the images of the product 0, 1, 2...</summary>
@@ -82,8 +79,7 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
     public async Task<ActionResult<ProductAdminDto>> Move(
         Guid id, Guid imageId, MoveImageRequest request, CancellationToken cancellationToken)
     {
-        await services.ProductImages.MoveImageAsync(id, imageId, request.Direction, cancellationToken);
-        return Ok(await services.Product.GetAsync(id, cancellationToken));
+        return Ok(await services.ProductImages.MoveImageAsync(id, imageId, request.Direction, cancellationToken));
     }
 
     /// <summary>
