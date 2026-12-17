@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { variant, product, CATEGORY_LIST } from '../../testing/productData';
 import { fakeApi, renderAt, type, click, PRODUCTS } from '../../testing/productsApi';
@@ -53,6 +54,7 @@ describe('Product list', () => {
   });
 
   it('asks for the status chosen, and keeps it in the address', async () => {
+    const user = userEvent.setup();
     const api = fakeApi(
       [
         product('alpha', { name: 'Алфа', status: 'Published' }),
@@ -63,7 +65,7 @@ describe('Product list', () => {
     renderAt('/products');
     await screen.findByRole('table');
 
-    fireEvent.change(screen.getByLabelText('Състояние'), { target: { value: 'Draft' } });
+    await user.selectOptions(screen.getByLabelText('Състояние'), 'Draft');
 
     await waitFor(() => {
       expect(screen.queryByText('Алфа')).not.toBeInTheDocument();
@@ -74,6 +76,7 @@ describe('Product list', () => {
   });
 
   it('filters by category and by a part of the name, and can clear the filters', async () => {
+    const user = userEvent.setup();
     const api = fakeApi(
       [
         product('alpha', { name: 'Дракон', categoryId: 'figures' }),
@@ -85,12 +88,12 @@ describe('Product list', () => {
     renderAt('/products');
     await screen.findByRole('table');
 
-    fireEvent.change(screen.getByLabelText('Категория'), { target: { value: 'figures' } });
+    await user.selectOptions(screen.getByLabelText('Категория'), 'figures');
     await waitFor(() => {
       expect(screen.queryByText('Дракончета')).not.toBeInTheDocument();
     });
-    type('Търсене по име', 'дракон');
-    click('Търси');
+    await type('Търсене по име', 'дракон');
+    await click('Търси');
 
     await waitFor(() => {
       expect(screen.queryByText('Робот')).not.toBeInTheDocument();
@@ -100,7 +103,7 @@ describe('Product list', () => {
     expect(last).toContain('categoryId=figures');
     expect(last).toContain(`search=${encodeURIComponent('дракон')}`);
 
-    click('Изчисти филтрите');
+    await click('Изчисти филтрите');
 
     expect(await screen.findByText('Робот')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/products$/);
@@ -136,7 +139,7 @@ describe('Product list', () => {
     expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(21);
     expect(screen.getByRole('button', { name: 'Предишна страница' })).toBeDisabled();
 
-    click('Следваща страница');
+    await click('Следваща страница');
 
     expect(await screen.findByText('Страница 2 от 3')).toBeInTheDocument();
     expect(api.gets(PRODUCTS).at(-1)?.url).toContain('page=2');
@@ -144,6 +147,7 @@ describe('Product list', () => {
   });
 
   it('goes back to the first page when a filter changes', async () => {
+    const user = userEvent.setup();
     const api = fakeApi(
       Array.from({ length: 45 }, (_, index) =>
         product(`p${String(index).padStart(2, '0')}`, {
@@ -156,7 +160,7 @@ describe('Product list', () => {
     renderAt('/products?page=2');
     expect(await screen.findByText('Страница 2 от 3')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Състояние'), { target: { value: 'Draft' } });
+    await user.selectOptions(screen.getByLabelText('Състояние'), 'Draft');
 
     expect(await screen.findByText('Страница 1 от 3')).toBeInTheDocument();
     expect(api.gets(PRODUCTS).at(-1)?.url).toBe(`${PRODUCTS}?status=Draft&page=1&pageSize=20`);

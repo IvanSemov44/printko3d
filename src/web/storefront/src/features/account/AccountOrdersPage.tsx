@@ -1,5 +1,4 @@
-import { ApiError, formatMoney, getMyOrders } from '@storefront/shared';
-import { useQuery } from '@tanstack/react-query';
+import { ApiError, formatMoney } from '@storefront/shared';
 import { Link, Navigate, useSearchParams } from 'react-router';
 import { LoadingStatus } from '../../components/LoadingStatus';
 import { Pagination } from '../catalog/Pagination';
@@ -7,9 +6,7 @@ import { parsePageParam } from '../catalog/pageParams';
 import { statusText } from '../orders/orderStatus';
 import { PageMeta } from '../seo/PageMeta';
 import { useStoreSettings, useT } from '../store-settings/useStoreSettings';
-
-/** How many orders a page of the history shows. The server allows at most 100. */
-const ORDERS_PAGE_SIZE = 10;
+import { useMyOrders } from './useMyOrders';
 
 /** `/account/orders`. The orders of the signed-in buyer, the newest first, one page at a time (decision 0039). */
 export function AccountOrdersPage() {
@@ -17,11 +14,7 @@ export function AccountOrdersPage() {
   const { defaultLocale } = useStoreSettings();
   const [params] = useSearchParams();
   const page = parsePageParam(params.get('page'));
-  const { data, error, isError, isPending } = useQuery({
-    queryKey: ['customer', 'orders', page],
-    queryFn: ({ signal }) => getMyOrders({ page, pageSize: ORDERS_PAGE_SIZE }, signal),
-    retry: false,
-  });
+  const { data, error, isError, isPending } = useMyOrders(page);
 
   if (isPending) {
     return <LoadingStatus />;

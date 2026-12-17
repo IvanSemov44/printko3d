@@ -37,7 +37,7 @@ describe('names of links and pictures', () => {
     const links = within(list).getAllByRole('link');
 
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/products/dragon']);
-    expect(links[0]).toHaveAccessibleName(expect.stringContaining('Dragon'));
+    expect(links[0]).toHaveAccessibleName(/Dragon/);
   });
 
   it('names the picture of a card after the product when the picture has no text of its own', async () => {

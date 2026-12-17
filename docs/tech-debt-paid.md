@@ -2,6 +2,62 @@
 
 Архив на платения дълг от [tech-debt.md](tech-debt.md), най-новото отгоре. Тук редове не се променят; нов платен ред се добавя най-отгоре, с номера на задачата.
 
+Кратък преглед на дълга след задача 39 (2026-12-17; поискан от човека, пълният е след още пет задачи). Платени в 39: D24, D28, D38, D39, D40, D42, D67, D77, D84, D88, D90, а D91 е добавен и платен в същата задача; отворените са 35. Цена **В**: D31 (задача 32) и D18 (задача 33), без промяна. Нови файлове над границата няма (`FileSizeTests`). Прегледът на кода на клона намери три дребни неща: правило 7 на 0017 е нарушено от 39d (D61 става „за плащане“ в задача 34d, с временно изключение), броячът не броеше `fireEvent(елемент, събитие)` (поправено в 39, таван 6) и тестовете за снимки на панела пускаха втори S3 контейнер след 39e (поправено в 39 с `partial` клас). Решено от човека: D57 (малка буква на устройството) става „за плащане“, защото удари три пъти в 39; нов капан 24c в [pitfalls.md](handbook/pitfalls.md); следващата задача е 34d.
+
+Задача 39g (D88):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D88 | `@testing-library/jest-dom` беше на 7, а 8 беше затворен с `@dependabot ignore this major version` (#125). С 8 `npm run lint` даваше 8 грешки | `jest-dom` е на 8.0.0 (MIT) в `package.json` и в lock файла. Седемте `expect.stringContaining(...)` (тип `any`) в `toHaveAccessibleName` и `toHaveAccessibleDescription` са регулярни изрази със същия текст, с екранирана точка; една стрелкова функция получи скоби, защото матчерите връщат `void`. Без `any`, без `eslint-disable`, без отслабен тест; тестовете са същите (304, 565, 389). След сливането човекът пише `@dependabot unignore` в #125 |
+
+Задача 39f (D28, D42; части 39f-2 до 39f-5):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D28 | Компонентните тестове ползваха `fireEvent` (171 извиквания на 2026-12-16, при 161 на 2026-12-02: броят растеше), а не `userEvent` | По функционалност: количката (39f-2), продукт, каталог, оформление и достъпност (39f-3), категории, настройки, `App` и `AdminLayout` (39f-4), продуктите в панела (39f-5). Помощниците пишат, избират, качват и кликат с `userEvent`; общият `type` на панела е в `testing/fillField.ts`. Остават 4 `fireEvent` с коментар: три `error` (файл, който не се зарежда) и изборът на цвят. Два `cancel` на диалог при Esc остават като `fireEvent(element, event)`, защото jsdom не превръща Esc в `cancel`. Броячът `TestStyleTests` чете и папките `testing/` (от 39f-3; там намери 5 непреброени) и е на 4. Решено от човека в 39f-3: целта е „само събития, които `userEvent` не дава“, а не 0 |
+| D42 | Търсене по CSS клас или `querySelector` в компонентни тестове (19 в `<body>` на 2026-12-16) | Където има роля, търсенето е по роля (броят в стъпката като `status`, менюто на панела като `link`, затвореният панел като `dialog` с `hidden: true`). Останалите 14 търсят нещо без роля: почистеното описание, `<s>`, декоративни снимки, сумите, `tabindex`, областта с цената, `<a>` без `href`; всяко има коментар защо, а таванът е 14 |
+
+Задача 39f-3 (D24; D91, поискано от човека заедно с 39f-3):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D24 | `ProductPage.test.tsx` беше 523 реда (F7) | Само местене в отделен commit: тестовете на галерията са в `ProductGallery.test.tsx` (под същия `describe`), общите `stub`, `stubProduct`, `findOffer` и другите са в `testing/productPage.ts`. Същите тестове (продукт 38 със спецификациите). Понеже `findOffer` излезе от тестов файл, броячът от 39a вече чете и папките `testing/` (там намери 5 непреброени `fireEvent` в панела) |
+| D91 | Тестът „does not build the panel before somebody opens it“ в `CartUi.test.tsx` не можеше да падне: `CartPanel` е зареден с `lazy`, така че в момента на проверката го нямаше и когато `CartPanelHost` го строи без отваряне (намерено в 39f-2) | Преди проверката тестът зарежда модула `CartPanel` в `act`, така че панелът, ако е поискан, вече е на страницата. Видян да пада, когато `CartPanelHost` не гледа `hasOpened`, и да минава на истинския код (три пускания на тестовете на количката, 92) |
+
+Задача 39f-1 (D84):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D84 | Тестовите помощници на акаунта бяха копирани: `stub` в четири файла (с различни параметри), `CUSTOMER` в два, `bodyOf` и `recordLocations` по веднъж, а `testing/accountStubs.ts` вече имаше общите версии. При плащането се намериха още две копия: `AccountResponder` в три файла и ръчен `stubNetwork` с настройки и категории в един тест на `ExternalLogin` | `AccountEmailPages` и `AccountSession` внасят `stub`, `bodyOf` и `recordLocations`. `AccountOrders` и `ExternalLogin` правят `CUSTOMER` от общия (само разликите им) и пазят свой `stub`, който вика общия. Очакванията не са сменени (акаунт 118 теста). В `account/` вече нямаше `fireEvent` и `querySelector`, затова таванът от 39a не се сменя |
+
+Задача 39e (D40):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D40 | Тестови файлове с C# над 500 реда (TW21): `ProductManagementTests` 815, `AdminProductsApiTests` 796, `ProductImageManagementTests` 529, `AdminProductImagesApiTests` 520 | Всеки файл е абстрактен базов клас с помощниците си (`ProductManagementTestBase`, `ProductImageManagementTestBase`, `AdminProductsApiTestBase`, `AdminProductImagesApiTestBase`; помощниците са `private protected`, защото типовете им са `internal`) и класове по поведение: `ProductCreationTests`, `ProductEditingTests`, `ProductVariantTests`, `ProductVariantActivationTests`, `ProductStatusTests`; `ProductImageUploadTests`, `ProductImageChangeTests`; `AdminProductsApiTests`, `AdminProductVariantsApiTests`, `AdminProductStatusAndListApiTests`; `AdminProductImagesApiTests`, `AdminProductImageChangesApiTests`. Най-големият е 296 реда. Само местене: същите 146 имена и тела, същият брой (unit 445, integration 787) |
+
+Задача 39d (D67, D38, D39):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D67 | `IProductService` и `ProductService` имаха 17 публични метода (B2 иска най-много 12): 10 от тях само предаваха извикването на `ProductVariantService` и `ProductImageService` | `IProductVariantService` (4 метода) и `IProductImageService` (6) са в `IServiceManager` като `ProductVariants` и `ProductImages`. Извикванията в контролерите, семето и тестовете са пренасочени в отделен commit, после методите са махнати от `IProductService` (7 публични метода), а `ProductService` вече няма `IImageStorage`. `openapi.json` е същият |
+| D38 | Кодовете `product.not_found` и `store_settings.not_found` бяха написани на по две места с различни съобщения (CC8) | Нов `CatalogNotFound` (`Product`, `ProductBySlug`, `StoreSettings`) ги прави на едно място; ползват го `TrackedProducts`, `ProductService`, `CatalogReadService` и `StoreSettingsService` |
+| D39 | `EnsureCategoryExistsAsync` четеше цялата категория, за да провери само дали я има (CC20) | `ICategoryRepository.ExistsAsync` с `AnyAsync`. Нов тест в `CatalogServiceTests` (продукт в липсваща категория се отказва с `product.category_not_found` и не се записва), написан преди промяната и видян да пада, когато проверката винаги намира категорията |
+
+Задача 39c (D77):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D77 | Магазинът не спазваше F10, а таблицата във `frontend.md` пишеше „Да“: шест компонента викаха `useMutation` или `useQuery` направо с функция от `@storefront/shared` (`ConfirmEmailPage`, `ForgotPasswordPage`, `ResetPasswordPage`, `ExternalConnections`, `TestPaymentPage`, `MyOrderPage`), а при плащането се намериха още два, които редът не назоваваше (`AccountOrdersPage`, `AccountOrderPage`). Частта за F17 и F19 беше платена в задача 35 | Заявките са в hooks на функционалността: `useConfirmEmail`, `useRequestPasswordReset`, `useResetPassword` в `useAccountMutations.ts`; `useConnectProvider` в `useExternalProviders.ts`; `useMyOrders` и `useMyOrder` в нов `account/useMyOrders.ts` (същите ключове под `CUSTOMER_KEY`); `useCompleteTestPayment` в `checkout/usePayment.ts`; `useFindOrder` и `useOrderByToken` в нов `orders/useOrderLookup.ts`. Тестовете са същите (магазин 565). „Днес“ на F10 е „Да“ след `grep`, който не намира `useQuery` или `useMutation` в компонент на двете приложения |
+
+Задача 39b (D90):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D90 | Правило 4 на 0017 („един тип на файл“ в `Requests/`) беше нарушено в три файла: `CustomerRequests.cs` с 6 типа (задача 30), `OrderLookupRequests.cs` с 2 (задача 27) и `ReplaceShippingTariffRequest.cs`, който държеше и `ShippingStepRequest` (задача 25; намерен от новия тест, не от прегледа). Машината не проверяваше правило 4 | Деветте типа са в свои файлове, с имената, атрибутите и коментарите си. `ApiStructureTests.Rule4_ARequestFile_HoldsOneTypeNamedAfterIt` проверява, че всеки файл в `Requests/` има един тип на най-горното ниво с името на файла; видян да пада върху трите файла. `openapi.json` е същият (сравнен с документа на API в Docker, без `servers`) |
+
+Преглед на дълга след задача 38 (2026-12-16; обхват: 30h, 30i, 34a–34c, 35–38). От прегледа след 30: добавени 6 реда (D84–D89), платени 10 (D21, D25, D26, D60, D66, D76, D80–D83), а D87 и D89 са добавени и платени в същия период; отворените са от 50 на 44, с D90 стават 45. Редове с цена **В**: D31 (задача 32) и D18 (задача 33; решението за пакет за изображения влиза в описанието на 33). Нови файлове над границата няма. Картата съвпада с папките; намерено е нарушение на правило 4 на 0017 без ред (D90). Главната находка: редовете „при задача, която пипа файла“ не се плащат, защото границите на задачите ги изключват: 35d-1 пипа файлове от D77, 34c-3 и 37 пипат `CategoryListPage` (D35), 30h-2 пипа `AccountSession.test.tsx` (D84), а `fireEvent` расте (34b +4, 35d +7). Решено от човека: една задача [39](tasks/39-debt-after-review-38.md) с подточки за D24 (в 39f-3), D28, D38, D39, D40, D42, D67, D77, D84, D88, D90; D84 сменя статуса от „приет“ на „за плащане“; D35 и D37 остават (текстът им е обновен); D15 и D72 (Playwright) остават за задача 33; `/new-task` не се променя. Добавени капани 1a и 24b в [pitfalls.md](handbook/pitfalls.md).
+
 Преглед на дълга след задача 30 (2026-12-02; закъснял, беше дължим след 26; следващият е след още пет задачи, най-късно след 33). От прегледа след 21: добавени D60–D83 (24 реда), платени 11 (D14, D17, D22 частично, D23, D48, D58, D59, D62, D64, D78, D79). Решено: плащане в задачи [30h](tasks/archive/30h-sign-in-form-errors.md) (D80–D83), [30i](tasks/archive/30i-external-login-failure.md) (D76), [34a](tasks/archive/34a-architecture-map-and-pitfalls.md) (картата и капаните, не са дълг), [34b](tasks/archive/34b-image-delete-204.md) (D60), [34c](tasks/archive/34c-admin-forms.md) (D66, D26, D25, D21 и D24 частично), [34d](tasks/34d-query-style-decision.md) (D53, D54). Приети с нова дата: D15, D18, D28, D31, D40, D42, D55 (с нова причина), D57, D61. D52 и D65 са платени от задачи 29 и 27, но не бяха преместени. Нов файл над границата няма; `AccountPages.test.tsx` е 499 реда и се дели в 30h-1. Редовете минават в таблиците по-долу, когато задачата е приета.
 
 Задача 38 (D26):

@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { variant, product, CATEGORY_LIST } from '../../testing/productData';
 import { fakeApi, renderAt, type, click, PRODUCTS } from '../../testing/productsApi';
@@ -75,20 +76,21 @@ describe('Variants', () => {
   });
 
   it('adds a variant: the price is typed in the main unit and sent in the smallest one', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([product('alpha', { name: 'Алфа' })], CATEGORY_LIST);
     renderAt('/products/alpha');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
+    await user.click(await screen.findByRole('button', { name: 'Добави вариант' }));
     await waitFor(() => {
       expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
     });
-    type('Артикулен номер (SKU)', 'DRG-1');
-    type('Име на варианта', 'Син');
-    type('Цена (EUR)', '12,50');
-    type('Стара цена (EUR)', '15');
-    type('Наличност (брой)', '8');
-    type('Атрибути', 'color=син\nsize=M');
-    click('Запази варианта');
+    await type('Артикулен номер (SKU)', 'DRG-1');
+    await type('Име на варианта', 'Син');
+    await type('Цена (EUR)', '12,50');
+    await type('Стара цена (EUR)', '15');
+    await type('Наличност (брой)', '8');
+    await type('Атрибути', 'color=син\nsize=M');
+    await click('Запази варианта');
 
     expect(await screen.findByRole('list', { name: 'Варианти на продукта' })).toHaveTextContent(
       'Син',
@@ -116,15 +118,16 @@ describe('Variants', () => {
   });
 
   it('puts a new variant after the last one', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([WITH_TWO()], CATEGORY_LIST);
     renderAt('/products/alpha');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
-    type('Артикулен номер (SKU)', 'DRG-3');
-    type('Име на варианта', 'Зелен');
-    type('Цена (EUR)', '1');
-    type('Наличност (брой)', '1');
-    click('Запази варианта');
+    await user.click(await screen.findByRole('button', { name: 'Добави вариант' }));
+    await type('Артикулен номер (SKU)', 'DRG-3');
+    await type('Име на варианта', 'Зелен');
+    await type('Цена (EUR)', '1');
+    await type('Наличност (брой)', '1');
+    await click('Запази варианта');
 
     await waitFor(() => {
       expect(api.writes()).toHaveLength(1);
@@ -133,13 +136,14 @@ describe('Variants', () => {
   });
 
   it('shows the problems of the variant form next to their fields and sends nothing', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([product('alpha', { name: 'Алфа' })], CATEGORY_LIST);
     renderAt('/products/alpha');
-    fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
+    await user.click(await screen.findByRole('button', { name: 'Добави вариант' }));
 
-    type('Цена (EUR)', '12.345');
-    type('Стара цена (EUR)', 'abc');
-    click('Запази варианта');
+    await type('Цена (EUR)', '12.345');
+    await type('Стара цена (EUR)', 'abc');
+    await click('Запази варианта');
 
     await waitFor(() => {
       expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveFocus();
@@ -156,16 +160,17 @@ describe('Variants', () => {
   });
 
   it('refuses an old price below the price, next to its field', async () => {
+    const user = userEvent.setup();
     fakeApi([product('alpha', { name: 'Алфа' })], CATEGORY_LIST);
     renderAt('/products/alpha');
-    fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
+    await user.click(await screen.findByRole('button', { name: 'Добави вариант' }));
 
-    type('Артикулен номер (SKU)', 'A');
-    type('Име на варианта', 'A');
-    type('Цена (EUR)', '10');
-    type('Стара цена (EUR)', '9.99');
-    type('Наличност (брой)', '1');
-    click('Запази варианта');
+    await type('Артикулен номер (SKU)', 'A');
+    await type('Име на варианта', 'A');
+    await type('Цена (EUR)', '10');
+    await type('Стара цена (EUR)', '9.99');
+    await type('Наличност (брой)', '1');
+    await click('Запази варианта');
 
     await waitFor(() => {
       expect(screen.getByLabelText('Стара цена (EUR)')).toHaveFocus();
@@ -176,6 +181,7 @@ describe('Variants', () => {
   });
 
   it('puts "this SKU is taken" next to the SKU field', async () => {
+    const user = userEvent.setup();
     fakeApi(
       [
         product('alpha', { name: 'Алфа' }),
@@ -184,13 +190,13 @@ describe('Variants', () => {
       CATEGORY_LIST,
     );
     renderAt('/products/alpha');
-    fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
+    await user.click(await screen.findByRole('button', { name: 'Добави вариант' }));
 
-    type('Артикулен номер (SKU)', 'TAKEN');
-    type('Име на варианта', 'Син');
-    type('Цена (EUR)', '5');
-    type('Наличност (брой)', '1');
-    click('Запази варианта');
+    await type('Артикулен номер (SKU)', 'TAKEN');
+    await type('Име на варианта', 'Син');
+    await type('Цена (EUR)', '5');
+    await type('Наличност (брой)', '1');
+    await click('Запази варианта');
 
     await waitFor(() => {
       expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveAccessibleDescription(
@@ -204,34 +210,36 @@ describe('Variants', () => {
     [400, 'validation.failed', 'Данните не са приети. Провери полетата и опитай отново.'],
     [500, 'server.error', 'Вариантът не се запази. Опитай отново.'],
   ])('says so above the variant form when the server answers %i', async (status, code, text) => {
+    const user = userEvent.setup();
     fakeApi([product('alpha', { name: 'Алфа' })], CATEGORY_LIST);
     refuseNewVariant(status, code);
     renderAt('/products/alpha');
-    fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
+    await user.click(await screen.findByRole('button', { name: 'Добави вариант' }));
 
-    type('Артикулен номер (SKU)', 'DRG-1');
-    type('Име на варианта', 'Син');
-    type('Цена (EUR)', '5');
-    type('Наличност (брой)', '1');
-    click('Запази варианта');
+    await type('Артикулен номер (SKU)', 'DRG-1');
+    await type('Име на варианта', 'Син');
+    await type('Цена (EUR)', '5');
+    await type('Наличност (брой)', '1');
+    await click('Запази варианта');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(screen.getByRole('form', { name: 'Нов вариант' })).toBeInTheDocument();
   });
 
   it('has no stock field for a made-to-order product, and sends none', async () => {
+    const user = userEvent.setup();
     const api = fakeApi(
       [product('alpha', { name: 'Алфа', fulfilmentType: 'MadeToOrder', leadTimeDays: 5 })],
       CATEGORY_LIST,
     );
     renderAt('/products/alpha');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Добави вариант' }));
+    await user.click(await screen.findByRole('button', { name: 'Добави вариант' }));
     expect(screen.queryByLabelText('Наличност (брой)')).not.toBeInTheDocument();
-    type('Артикулен номер (SKU)', 'A');
-    type('Име на варианта', 'A');
-    type('Цена (EUR)', '5');
-    click('Запази варианта');
+    await type('Артикулен номер (SKU)', 'A');
+    await type('Име на варианта', 'A');
+    await type('Цена (EUR)', '5');
+    await click('Запази варианта');
 
     await waitFor(() => {
       expect(api.writes()).toHaveLength(1);
@@ -240,14 +248,15 @@ describe('Variants', () => {
   });
 
   it('opens a variant for editing with its price in the main unit, and saves the change', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([WITH_TWO()], CATEGORY_LIST);
     renderAt('/products/alpha');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Редакция на „Син“' }));
+    await user.click(await screen.findByRole('button', { name: 'Редакция на „Син“' }));
     expect(screen.getByLabelText('Цена (EUR)')).toHaveValue('15.00');
     expect(screen.getByLabelText('Артикулен номер (SKU)')).toHaveValue('DRG-1');
-    type('Цена (EUR)', '16,99');
-    click('Запази варианта');
+    await type('Цена (EUR)', '16,99');
+    await click('Запази варианта');
 
     await waitFor(() => {
       expect(api.writes()).toHaveLength(1);
@@ -261,25 +270,27 @@ describe('Variants', () => {
   });
 
   it('closes the form with "Отказ" and sends nothing', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([WITH_TWO()], CATEGORY_LIST);
     renderAt('/products/alpha');
-    fireEvent.click(await screen.findByRole('button', { name: 'Редакция на „Син“' }));
+    await user.click(await screen.findByRole('button', { name: 'Редакция на „Син“' }));
 
-    click('Отказ');
+    await click('Отказ');
 
     expect(screen.queryByLabelText('Артикулен номер (SKU)')).not.toBeInTheDocument();
     expect(api.writes()).toEqual([]);
   });
 
   it('deactivates and activates a variant', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([WITH_TWO()], CATEGORY_LIST);
     renderAt('/products/alpha');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Деактивирай „Червен“' }));
+    await user.click(await screen.findByRole('button', { name: 'Деактивирай „Червен“' }));
 
     expect(await screen.findByRole('button', { name: 'Активирай „Червен“' })).toBeInTheDocument();
     expect(screen.getByText('Неактивен')).toBeInTheDocument();
-    click('Активирай „Червен“');
+    await click('Активирай „Червен“');
     expect(await screen.findByRole('button', { name: 'Деактивирай „Червен“' })).toBeInTheDocument();
     expect(api.writes().map((call) => [call.url, call.body])).toEqual([
       [`${PRODUCTS}/alpha/variants/a2/active`, { isActive: false }],
@@ -288,6 +299,7 @@ describe('Variants', () => {
   });
 
   it('says why the last active variant of a published product cannot be deactivated', async () => {
+    const user = userEvent.setup();
     fakeApi(
       [
         product('alpha', {
@@ -300,7 +312,7 @@ describe('Variants', () => {
     );
     renderAt('/products/alpha');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Деактивирай „Син“' }));
+    await user.click(await screen.findByRole('button', { name: 'Деактивирай „Син“' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'последния активен вариант на публикуван продукт',
@@ -309,10 +321,11 @@ describe('Variants', () => {
   });
 
   it('moves a variant with the buttons, and the new order is shown', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([WITH_TWO()], CATEGORY_LIST);
     renderAt('/products/alpha');
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Премести „Червен“ нагоре' }));
+    await user.click(await screen.findByRole('button', { name: 'Премести „Червен“ нагоре' }));
 
     await waitFor(() => {
       const rows = within(screen.getByRole('list', { name: 'Варианти на продукта' })).getAllByRole(

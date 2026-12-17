@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc.Routing;
 namespace Storefront.IntegrationTests.Architecture;
 
 /// <summary>
-/// Rules 1, 2, 3, 6 and 7 of decision 0017 that a machine can check (debt D14). Rules 1 to 3 read the source files of
+/// Rules 1, 2, 3, 4, 6 and 7 of decision 0017 that a machine can check (debts D14, D90). Rules 1 to 4 read the source files of
 /// <c>Storefront.Api</c>; rules 6 and 7 read the compiled controllers. What stays for the review is written next to
 /// each rule: that a POST which creates answers 201, and that an action calls exactly one service.
 /// </summary>
@@ -72,6 +72,21 @@ public sealed partial class ApiStructureTests
 
         Assert.Empty(minimalApi);
         Assert.Empty(mapsOutsideTheSetup);
+    }
+
+    [Fact]
+    public void Rule4_ARequestFile_HoldsOneTypeNamedAfterIt()
+    {
+        var files = RepositoryFiles.Find($"{ApiFolder}/Requests", "*.cs").ToList();
+        // Guards the test itself: the folder has the request models.
+        Assert.True(files.Count > 10, $"Only {files.Count} request files were found; the folder looks wrong.");
+
+        var offenders = files
+            .Select(path => (File: Path.GetFileNameWithoutExtension(path), Types: TopLevelType().Matches(File.ReadAllText(path)).Select(match => match.Groups["name"].Value).ToList()))
+            .Where(file => file.Types.Count != 1 || file.Types[0] != file.File)
+            .Select(file => $"{file.File}.cs declares {string.Join(", ", file.Types)}");
+
+        Assert.Empty(offenders);
     }
 
     [Fact]
@@ -154,6 +169,10 @@ public sealed partial class ApiStructureTests
                     .ToHashSet()));
 
     private sealed record ActionInfo(string Name, string Verb, HashSet<int> SuccessCodes);
+
+    // A type at the start of a line in a file-scoped namespace; a nested type is indented and does not match.
+    [GeneratedRegex(@"^public\s+(?:(?:sealed|abstract|static|partial|readonly)\s+)*(?:record\s+struct|record|class|struct|interface|enum)\s+(?<name>\w+)", RegexOptions.Multiline)]
+    private static partial Regex TopLevelType();
 
     [GeneratedRegex(@"\.Map(Get|Post|Put|Delete|Patch)\s*\(")]
     private static partial Regex MinimalApiRoute();

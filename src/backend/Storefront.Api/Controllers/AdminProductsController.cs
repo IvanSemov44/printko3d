@@ -113,7 +113,7 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> AddVariant(
         Guid id, CreateVariantRequest request, CancellationToken cancellationToken)
     {
-        await services.Product.AddVariantAsync(id, request.ToModel(), cancellationToken);
+        await services.ProductVariants.AddVariantAsync(id, request.ToModel(), cancellationToken);
         return CreatedAtAction(nameof(Get), new { id }, await services.Product.GetAsync(id, cancellationToken));
     }
 
@@ -129,7 +129,7 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> UpdateVariant(
         Guid id, Guid variantId, UpdateVariantRequest request, CancellationToken cancellationToken)
     {
-        await services.Product.UpdateVariantAsync(id, variantId, request.ToModel(), cancellationToken);
+        await services.ProductVariants.UpdateVariantAsync(id, variantId, request.ToModel(), cancellationToken);
         return Ok(await services.Product.GetAsync(id, cancellationToken));
     }
 
@@ -145,7 +145,7 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> SetVariantActive(
         Guid id, Guid variantId, SetVariantActiveRequest request, CancellationToken cancellationToken)
     {
-        await services.Product.SetVariantActiveAsync(id, variantId, request.IsActive, cancellationToken);
+        await services.ProductVariants.SetVariantActiveAsync(id, variantId, request.IsActive, cancellationToken);
         return Ok(await services.Product.GetAsync(id, cancellationToken));
     }
 
@@ -160,7 +160,7 @@ public sealed class AdminProductsController(IServiceManager services) : Controll
     public async Task<ActionResult<ProductAdminDto>> MoveVariant(
         Guid id, Guid variantId, MoveVariantRequest request, CancellationToken cancellationToken)
     {
-        await services.Product.MoveVariantAsync(id, variantId, request.Direction, cancellationToken);
+        await services.ProductVariants.MoveVariantAsync(id, variantId, request.Direction, cancellationToken);
         return Ok(await services.Product.GetAsync(id, cancellationToken));
     }
 }

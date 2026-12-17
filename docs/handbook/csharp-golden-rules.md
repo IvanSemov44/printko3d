@@ -42,9 +42,9 @@ internal sealed class CategoryService(IRepositoryManager repositories) : ICatego
 
 ### CC3. Услугата се дели и когато има твърде много зависимости, не само по размер
 
-**Правило:** Освен границата на B2 (300 реда или 12 публични метода) услуга с повече от **4** зависимости в конструктора или с две групи методи, които не делят нито един общ помощен метод, се дели по подобласт. Така `ProductService` е разделен по снимки и варианти (D22, остатъкът е D67), а не по произволна линия.
+**Правило:** Освен границата на B2 (300 реда или 12 публични метода) услуга с повече от **4** зависимости в конструктора или с две групи методи, които не делят нито един общ помощен метод, се дели по подобласт. Така `ProductService` е разделен по снимки и варианти (D22, D67), а не по произволна линия.
 
-**Образец:** `ProductService(IRepositoryManager, IImageStorage)` е на границата: снимките са единствената причина за втората зависимост. **Днес:** Да за зависимостите (най-много 2); за размера виж D22 (платен), за броя методи D67.
+**Образец:** `ProductImageService(IRepositoryManager, IImageStorage)`: снимките са единствената причина за втората зависимост, затова тя е само там, а `ProductService` има една. **Днес:** Да (най-много 2 зависимости; D22 и D67 платени).
 
 ## 2. Repository и `IRepositoryManager`
 
@@ -141,7 +141,7 @@ private static NotFoundException CategoryNotFound(Guid id) =>
     new($"Category {id} was not found.", "category.not_found");
 ```
 
-**Образец:** `CategoryService.CategoryNotFound` (ползва се от `GetAsync` и `FindAsync`). **Днес:** **Не**: `product.not_found` и `store_settings.not_found` са написани на по две места в различни файлове (D38).
+**Образец:** `CategoryService.CategoryNotFound` (ползва се от `GetAsync` и `FindAsync`); `CatalogNotFound`, когато кодът се ползва от няколко услуги. **Днес:** Да (D38 платен в задача 39d).
 
 ## 4. `async` и `CancellationToken`
 
@@ -161,7 +161,7 @@ public async Task<CategoryAdminDto> GetAsync(Guid id, CancellationToken cancella
         ?? throw CategoryNotFound(id);
 ```
 
-**Образец:** `CategoryService`; позволено `None`: `ProductService.UploadImageAsync` (изтриване на файла, който няма ред в базата, с коментар). **Налага се:** преглед; `CA2016` (подай токена) може да се включи в 16c. **Днес:** Да.
+**Образец:** `CategoryService`; позволено `None`: `ProductImageService.UploadImageAsync` (изтриване на файла, който няма ред в базата, с коментар). **Налага се:** преглед; `CA2016` (подай токена) може да се включи в 16c. **Днес:** Да.
 
 ### CC10. Няма блокиране на асинхронен код и няма `async void`
 
@@ -313,7 +313,7 @@ catch
 }
 ```
 
-**Образец:** `NpgsqlDatabaseProbe`, `S3ImageStorage.DeleteAsync`, `ProductService.UploadImageAsync`, `RepositoryManager.SaveAsync`. **Днес:** Да: няма `catch (Exception)` без филтър.
+**Образец:** `NpgsqlDatabaseProbe`, `S3ImageStorage.DeleteAsync`, `ProductImageService.UploadImageAsync`, `RepositoryManager.SaveAsync`. **Днес:** Да: няма `catch (Exception)` без филтър.
 
 ### CC19. Грешка от базата се превежда на едно място и непозната грешка не се скрива
 
@@ -351,7 +351,7 @@ if (!await repositories.Category.ExistsAsync(categoryId, cancellationToken))
 }
 ```
 
-**Образец:** `ProductRepository.ExistsBySlugAsync`, `CategoryRepository.HasChildrenAsync`. **Днес:** **Не**: `ProductService.EnsureCategoryExistsAsync` чете цялата категория (D39).
+**Образец:** `ProductRepository.ExistsBySlugAsync`, `CategoryRepository.HasChildrenAsync`, `CategoryRepository.ExistsAsync`. **Днес:** Да (D39 платен в задача 39d).
 
 ### CC21. Парите и времето имат един вид тип
 
@@ -479,6 +479,4 @@ Task<IReadOnlyList<Category>> GetSiblingsAsync(Guid? parentId, CancellationToken
 
 ## Ред в дълга от този файл
 
-- CC8: `product.not_found` и `store_settings.not_found` са написани на по две места (D38).
 - CC13: `!` без коментар на пет места (D37).
-- CC20: `EnsureCategoryExistsAsync` чете цял ред за проверка на съществуване (D39).

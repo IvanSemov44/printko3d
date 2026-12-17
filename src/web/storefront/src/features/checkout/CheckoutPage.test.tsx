@@ -35,7 +35,7 @@ describe('checkout page', () => {
     expect(
       within(page).getByText('Част от поръчката се изработва след плащане.'),
     ).toBeInTheDocument();
-    // 45,00 for the lines and 6,00 for the delivery.
+    // 45,00 for the lines and 6,00 for the delivery. The total has no role or label of its own.
     expect(plain(page.querySelector('.checkout-total strong')?.textContent ?? '')).toContain(
       '51,00',
     );

@@ -175,7 +175,7 @@ screen.getByRole("button", { name: "Активирай „Стари“" });
 screen.getByLabelText("Име");
 ```
 
-**Образец:** `categoryList.test.tsx` („gives every button of a row a name…“). **Днес:** **Не**: 16 места с `closest(…)` или `querySelector`; плюс `getByTestId` на 10 места (виж [testing.md](testing.md), D28; класовете са D42).
+**Образец:** `categoryList.test.tsx` („gives every button of a row a name…“). **Днес:** Да за `querySelector`: 14 места без роля, всяко с коментар, под таван в `TestStyleTests` (D42 платен в задача 39f); `getByTestId` остава за места без роля (виж [testing.md](testing.md)).
 
 ### TW10. Действията са на потребителя: `userEvent`, а `fireEvent` е изключение
 
@@ -190,7 +190,7 @@ const user = userEvent.setup();
 await user.type(screen.getByLabelText("Име"), "Фигури");
 ```
 
-**Налага се:** преглед. **Днес:** **Не**: около 125 места с `fireEvent`, пакетът не е инсталиран (D28).
+**Налага се:** преглед. **Днес:** Да: остават 4 `fireEvent` за събития, които `userEvent` не дава, всяко с коментар, под таван в `TestStyleTests` (D28 платен в задача 39f).
 
 ### TW11. Чака се с `findBy…`, а `waitFor` обвива само проверка
 
@@ -351,7 +351,7 @@ Assert.Equal(slug, Assert.Single(_repositories.Categories).Slug);
 
 **Правило:** Границата и начинът на делене са в [testing.md](testing.md) („Голям тестов файл“) и важат и за C# тестове, не само за `.tsx`: делене по поведение, помощниците в споделен файл, тест, копиран във втори файл, е знак, че липсва помощник. В C# тестове делението е на клас `<Област><Тема>Tests` в отделни файлове; общите помощници са в `internal static class` до тях (`CatalogData`).
 
-**Образец:** `CatalogConstraintTests` + `CatalogData` (общ помощник). **Днес:** **Не**: C# тестови файлове над 500 реда: `ProductManagementTests` 815, `AdminProductsApiTests` 796, `ProductImageManagementTests` 529, `AdminProductImagesApiTests` 516 (D40). Frontend: D24.
+**Образец:** `CatalogConstraintTests` + `CatalogData` (общ помощник); `ProductManagementTestBase` с класове по поведение (`ProductCreationTests`, `ProductVariantTests`…), когато помощниците държат състояние. **Днес:** Да за C# (D40 платен в задача 39e). Frontend: Да (D24 платен в задача 39f-3).
 
 ## Връзки с другите правила
 
@@ -375,6 +375,4 @@ Assert.Equal(slug, Assert.Single(_repositories.Categories).Slug);
 ## Ред в дълга от този файл
 
 - TW5: цикли с `Assert` вътре в теста (D41).
-- TW9: класове и `querySelector` вместо роля и етикет (D42).
 - TW18: `SitemapTests` сравнява с `DateTimeOffset.UtcNow` (D44).
-- TW21: C# тестови файлове над 500 реда (D40).

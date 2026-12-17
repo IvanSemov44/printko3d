@@ -81,7 +81,7 @@ internal sealed partial class StoreSettingsService(
 
     private async Task<StoreSettings> FindAsync(bool trackChanges, CancellationToken cancellationToken) =>
         await repositories.StoreSettings.GetAsync(trackChanges, cancellationToken)
-            ?? throw new NotFoundException("Store settings were not found.", "store_settings.not_found");
+            ?? throw CatalogNotFound.StoreSettings();
 
     private static StoreSettingsAdminDto ToDto(StoreSettings s) => new(
         s.StoreName,

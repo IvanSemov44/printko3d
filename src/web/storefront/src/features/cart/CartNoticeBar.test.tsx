@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { findAccessibilityViolations } from '../../testing/axe';
 import { fakeServer } from '../../testing/fakeCartServer';
@@ -25,7 +26,7 @@ function stub(cart: (url: string, init?: RequestInit) => Response | Promise<Resp
 }
 
 async function openPanel(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole('button', { name: /^Количка, \d/ }));
+  await userEvent.setup().click(await screen.findByRole('button', { name: /^Количка, \d/ }));
   return screen.findByRole('dialog', { name: 'Количка' });
 }
 
@@ -82,7 +83,7 @@ describe('notices about a changed cart', () => {
     const panel = await openPanel();
     await within(panel).findByText('Dragon');
 
-    fireEvent.click(within(panel).getByRole('button', { name: /^Увеличи .*Dragon/ }));
+    await userEvent.setup().click(within(panel).getByRole('button', { name: /^Увеличи .*Dragon/ }));
 
     expect(await within(panel).findByText(/се промени от/)).toBeInTheDocument();
   });
@@ -136,7 +137,9 @@ describe('notices about a changed cart', () => {
     const panel = await openPanel();
     await within(panel).findByText(/се промени от/);
 
-    fireEvent.click(within(panel).getByRole('button', { name: 'Затвори известието за Dragon' }));
+    await userEvent
+      .setup()
+      .click(within(panel).getByRole('button', { name: 'Затвори известието за Dragon' }));
 
     expect(within(panel).queryByText(/се промени от/)).not.toBeInTheDocument();
     expect(JSON.parse(sessionStorage.getItem(SEEN_KEY) ?? 'null')).toEqual({

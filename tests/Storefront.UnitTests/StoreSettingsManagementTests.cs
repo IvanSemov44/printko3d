@@ -284,7 +284,7 @@ public sealed class StoreSettingsManagementTests
         var categoryId = await services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
         var productId = await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock), default);
-        await services.Product.AddVariantAsync(productId, new NewVariant("SKU-1", "Blue", 1999, 10, StockQuantity: 5), default);
+        await services.ProductVariants.AddVariantAsync(productId, new NewVariant("SKU-1", "Blue", 1999, 10, StockQuantity: 5), default);
     }
 
     [Fact]

@@ -5,7 +5,7 @@ import { Link, MemoryRouter, useLocation, useNavigationType } from 'react-router
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import { orderFixture } from '../../testing/orderFixture';
-import { categoriesFixture, settingsFixture, stubNetwork } from '../../testing/renderApp';
+import { recordLocations, stub } from '../../testing/accountStubs';
 
 const BUYER_A = {
   email: 'buyer-a@example.test',
@@ -20,16 +20,6 @@ const BUYER_B = { ...BUYER_A, email: 'buyer-b@example.test', displayName: 'Test 
 const ORDER_OF_A = 12345678;
 const ORDER_OF_A_NAME = 'PR-12345678';
 const ORDER_OF_A_PATH = '/account/orders/12345678';
-
-type AccountResponder = (url: string, init?: RequestInit) => Response | Promise<Response>;
-
-function stub(account: AccountResponder) {
-  return stubNetwork({
-    settings: () => Response.json(settingsFixture()),
-    categories: () => Response.json(categoriesFixture()),
-    account,
-  });
-}
 
 /** An answer that does not come until the test gives it. */
 function later() {
@@ -69,16 +59,6 @@ function renderSession(initialPath: string) {
     </QueryClientProvider>,
   );
   return queryClient;
-}
-
-/** Every address the page goes through from now on, also one that is left right away. */
-function recordLocations(): string[] {
-  const visited: string[] = [];
-  const probe = screen.getByTestId('location');
-  new MutationObserver(() => {
-    visited.push(probe.textContent);
-  }).observe(probe, { characterData: true, childList: true, subtree: true });
-  return visited;
 }
 
 /**

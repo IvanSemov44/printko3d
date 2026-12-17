@@ -1,4 +1,11 @@
-import { getPaymentState, startPayment, type Order, type PaymentState } from '@storefront/shared';
+import {
+  completeTestPayment,
+  getPaymentState,
+  startPayment,
+  type Order,
+  type PaymentState,
+  type TestPaymentOutcome,
+} from '@storefront/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
@@ -43,6 +50,26 @@ export function useStartPayment(order: Order) {
       } else if (session.redirectUrl.startsWith('https://')) {
         window.location.assign(session.redirectUrl);
       }
+    },
+  });
+}
+
+/** Where the buyer goes when the test payment has ended: the order, with what the route state carries, or home. */
+export interface PaymentReturn {
+  path: string;
+  state?: unknown;
+}
+
+/**
+ * Ends a payment of the test provider (decision 0035) the way the buyer chose. The server signs a message like a real
+ * provider and handles it; the buyer is then led back.
+ */
+export function useCompleteTestPayment(reference: string, back: PaymentReturn) {
+  const navigate = useNavigate();
+  return useMutation({
+    mutationFn: (outcome: TestPaymentOutcome) => completeTestPayment(reference, outcome),
+    onSuccess: () => {
+      void navigate(back.path, { state: back.state });
     },
   });
 }

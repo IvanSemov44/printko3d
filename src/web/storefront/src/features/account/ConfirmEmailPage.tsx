@@ -1,10 +1,9 @@
-import { ApiError, confirmCustomerEmail } from '@storefront/shared';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { ApiError } from '@storefront/shared';
 import { useEffect, useRef } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
-import { CUSTOMER_KEY } from './useCustomer';
+import { useConfirmEmail } from './useAccountMutations';
 
 /**
  * `/account/confirm-email?email=…&token=…`. The link of the confirmation email (decision 0039). The page sends the two values in a
@@ -12,18 +11,11 @@ import { CUSTOMER_KEY } from './useCustomer';
  */
 export function ConfirmEmailPage() {
   const t = useT();
-  const queryClient = useQueryClient();
   const [params] = useSearchParams();
   const email = params.get('email') ?? '';
   const token = params.get('token') ?? '';
   const started = useRef(false);
-  const confirm = useMutation({
-    mutationFn: () => confirmCustomerEmail(email, token),
-    onSuccess: () => {
-      // A buyer who is signed in has an address that is confirmed now.
-      void queryClient.invalidateQueries({ queryKey: CUSTOMER_KEY });
-    },
-  });
+  const confirm = useConfirmEmail(email, token);
   const { mutate } = confirm;
   const hasLink = email !== '' && token !== '';
 

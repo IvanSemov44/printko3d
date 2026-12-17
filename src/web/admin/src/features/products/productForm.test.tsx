@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { variant, product, CATEGORY_LIST } from '../../testing/productData';
 import { fakeApi, renderAt, type, click, PRODUCTS } from '../../testing/productsApi';
@@ -23,7 +24,7 @@ describe('Product form', () => {
     renderAt('/products/new');
     await screen.findByLabelText('Име');
 
-    click('Запази');
+    await click('Запази');
 
     await waitFor(() => {
       expect(screen.getByLabelText('Категория')).toHaveFocus();
@@ -40,24 +41,25 @@ describe('Product form', () => {
     renderAt('/products/new');
     await screen.findByLabelText('Име');
 
-    type('Име', 'Син дракон');
+    await type('Име', 'Син дракон');
     expect(screen.getByLabelText('Адрес (слъг)')).toHaveValue('sin-drakon');
 
-    type('Адрес (слъг)', 'moy-drakon');
-    type('Име', 'Червен дракон');
+    await type('Адрес (слъг)', 'moy-drakon');
+    await type('Име', 'Червен дракон');
     expect(screen.getByLabelText('Адрес (слъг)')).toHaveValue('moy-drakon');
   });
 
   it('needs a lead time of at least one day for a made-to-order product', async () => {
+    const user = userEvent.setup();
     fakeApi([], CATEGORY_LIST);
     renderAt('/products/new');
     await screen.findByLabelText('Име');
-    type('Категория', 'figures');
-    type('Име', 'Дракон');
+    await type('Категория', 'figures');
+    await type('Име', 'Дракон');
 
-    fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'MadeToOrder' } });
-    type('Срок за изработка (дни)', '0');
-    click('Запази');
+    await user.selectOptions(screen.getByLabelText('Вид наличност'), 'MadeToOrder');
+    await type('Срок за изработка (дни)', '0');
+    await click('Запази');
 
     await waitFor(() => {
       expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveFocus();
@@ -70,10 +72,10 @@ describe('Product form', () => {
     renderAt('/products/new');
     await screen.findByLabelText('Име');
 
-    type('Категория', 'figures');
-    type('Име', 'Дракон');
-    type('Кратко описание', 'Кратко');
-    click('Запази');
+    await type('Категория', 'figures');
+    await type('Име', 'Дракон');
+    await type('Кратко описание', 'Кратко');
+    await click('Запази');
 
     expect(await screen.findByRole('heading', { name: /Редакция на продукт/ })).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/products/new-0');
@@ -101,10 +103,10 @@ describe('Product form', () => {
     fakeApi([product('drakon', { slug: 'drakon' })], CATEGORY_LIST);
     renderAt('/products/new');
     await screen.findByLabelText('Име');
-    type('Категория', 'figures');
-    type('Име', 'Дракон');
+    await type('Категория', 'figures');
+    await type('Име', 'Дракон');
 
-    click('Запази');
+    await click('Запази');
 
     await waitFor(() => {
       expect(screen.getByLabelText('Адрес (слъг)')).toHaveAccessibleDescription(
@@ -120,10 +122,10 @@ describe('Product form', () => {
     refuseNewProduct(404, 'product.category_not_found');
     renderAt('/products/new');
     await screen.findByLabelText('Име');
-    type('Категория', 'figures');
-    type('Име', 'Дракон');
+    await type('Категория', 'figures');
+    await type('Име', 'Дракон');
 
-    click('Запази');
+    await click('Запази');
 
     await waitFor(() => {
       expect(screen.getByLabelText('Категория')).toHaveAccessibleDescription(
@@ -142,10 +144,10 @@ describe('Product form', () => {
     refuseNewProduct(status, code);
     renderAt('/products/new');
     await screen.findByLabelText('Име');
-    type('Категория', 'figures');
-    type('Име', 'Дракон');
+    await type('Категория', 'figures');
+    await type('Име', 'Дракон');
 
-    click('Запази');
+    await click('Запази');
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(screen.getByTestId('location')).toHaveTextContent('/products/new');
@@ -156,7 +158,7 @@ describe('Product form', () => {
     renderAt('/products/new');
     await screen.findByLabelText('Име');
 
-    type('Категория', 'hidden');
+    await type('Категория', 'hidden');
 
     expect(screen.getByLabelText('Категория')).toHaveAccessibleDescription(
       /няма да се вижда в магазина/,
@@ -180,8 +182,8 @@ describe('Product form', () => {
     renderAt('/products/alpha');
     await screen.findByDisplayValue('Алфа');
 
-    type('Име', 'Алфа 2');
-    click('Запази');
+    await type('Име', 'Алфа 2');
+    await click('Запази');
 
     await waitFor(() => {
       expect(screen.getByTestId('location')).toHaveTextContent('/products');
@@ -201,7 +203,7 @@ describe('Product form', () => {
     expect(screen.getByLabelText('Адрес (слъг)')).not.toHaveAccessibleDescription(
       /спира да работи/,
     );
-    type('Адрес (слъг)', 'alfa');
+    await type('Адрес (слъг)', 'alfa');
 
     expect(screen.getByLabelText('Адрес (слъг)')).toHaveAccessibleDescription(
       /старият адрес спира да работи/,
@@ -218,11 +220,11 @@ describe('Product form', () => {
       stored.version = 8;
     }
 
-    type('Име', 'Моя промяна');
-    click('Запази');
+    await type('Име', 'Моя промяна');
+    await click('Запази');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Някой друг промени този продукт');
-    click('Презареди');
+    await click('Презареди');
 
     expect(await screen.findByDisplayValue('От друг')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -238,6 +240,7 @@ describe('Product form', () => {
 
   describe('changing the fulfilment type', () => {
     it('clears the stock when an in-stock product becomes made-to-order, and needs a lead time', async () => {
+      const user = userEvent.setup();
       const api = fakeApi(
         [product('alpha', { name: 'Алфа', variants: [variant('a1', { stockQuantity: 4 })] })],
         CATEGORY_LIST,
@@ -245,14 +248,12 @@ describe('Product form', () => {
       renderAt('/products/alpha');
       await screen.findByDisplayValue('Алфа');
 
-      fireEvent.change(screen.getByLabelText('Вид наличност'), {
-        target: { value: 'MadeToOrder' },
-      });
+      await user.selectOptions(screen.getByLabelText('Вид наличност'), 'MadeToOrder');
       expect(screen.getByLabelText('Вид наличност')).toHaveAccessibleDescription(
         /наличността на всички варианти се изчиства/,
       );
-      type('Срок за изработка (дни)', '7');
-      click('Запази');
+      await type('Срок за изработка (дни)', '7');
+      await click('Запази');
 
       await waitFor(() => {
         expect(api.writes()).toHaveLength(1);
@@ -265,6 +266,7 @@ describe('Product form', () => {
     });
 
     it('asks for the stock of every variant when a made-to-order product becomes in-stock', async () => {
+      const user = userEvent.setup();
       const api = fakeApi(
         [
           product('alpha', {
@@ -282,9 +284,9 @@ describe('Product form', () => {
       renderAt('/products/alpha');
       await screen.findByDisplayValue('Алфа');
 
-      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
-      type('Наличност на „Син“', '3');
-      click('Запази');
+      await user.selectOptions(screen.getByLabelText('Вид наличност'), 'InStock');
+      await type('Наличност на „Син“', '3');
+      await click('Запази');
 
       await waitFor(() => {
         expect(screen.getByLabelText('Наличност на „Червен“')).toHaveFocus();
@@ -294,8 +296,8 @@ describe('Product form', () => {
       );
       expect(api.writes()).toEqual([]);
 
-      type('Наличност на „Червен“', '0');
-      click('Запази');
+      await type('Наличност на „Червен“', '0');
+      await click('Запази');
 
       await waitFor(() => {
         expect(api.writes()).toHaveLength(1);
@@ -308,6 +310,7 @@ describe('Product form', () => {
     });
 
     it('moves the focus to a wrong stock before a wrong SEO title, which is lower on the screen', async () => {
+      const user = userEvent.setup();
       const api = fakeApi(
         [
           product('alpha', {
@@ -322,9 +325,9 @@ describe('Product form', () => {
       renderAt('/products/alpha');
       await screen.findByDisplayValue('Алфа');
 
-      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
-      type('SEO заглавие', 'а'.repeat(201));
-      click('Запази');
+      await user.selectOptions(screen.getByLabelText('Вид наличност'), 'InStock');
+      await type('SEO заглавие', 'а'.repeat(201));
+      await click('Запази');
 
       await waitFor(() => {
         expect(screen.getByLabelText('Наличност на „Син“')).toHaveFocus();
@@ -334,6 +337,7 @@ describe('Product form', () => {
     });
 
     it('sends the stock by the id of each variant also when the ids look like numbers', async () => {
+      const user = userEvent.setup();
       const api = fakeApi(
         [
           product('alpha', {
@@ -351,10 +355,10 @@ describe('Product form', () => {
       renderAt('/products/alpha');
       await screen.findByDisplayValue('Алфа');
 
-      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
-      type('Наличност на „Син“', '4');
-      type('Наличност на „Червен“', '6');
-      click('Запази');
+      await user.selectOptions(screen.getByLabelText('Вид наличност'), 'InStock');
+      await type('Наличност на „Син“', '4');
+      await type('Наличност на „Червен“', '6');
+      await click('Запази');
 
       await waitFor(() => {
         expect(api.writes()).toHaveLength(1);
@@ -363,6 +367,7 @@ describe('Product form', () => {
     });
 
     it('keeps the stock with its variant when the variants are moved before the product is saved', async () => {
+      const user = userEvent.setup();
       const api = fakeApi(
         [
           product('alpha', {
@@ -380,17 +385,17 @@ describe('Product form', () => {
       renderAt('/products/alpha');
       await screen.findByDisplayValue('Алфа');
 
-      fireEvent.change(screen.getByLabelText('Вид наличност'), { target: { value: 'InStock' } });
-      type('Наличност на „Син“', '5');
-      type('Наличност на „Червен“', '10');
-      fireEvent.click(screen.getByRole('button', { name: 'Премести „Червен“ нагоре' }));
+      await user.selectOptions(screen.getByLabelText('Вид наличност'), 'InStock');
+      await type('Наличност на „Син“', '5');
+      await type('Наличност на „Червен“', '10');
+      await user.click(screen.getByRole('button', { name: 'Премести „Червен“ нагоре' }));
       await waitFor(() => {
         expect(screen.getByRole('button', { name: 'Премести „Червен“ нагоре' })).toBeDisabled();
       });
 
       expect(screen.getByLabelText('Наличност на „Син“')).toHaveValue('5');
       expect(screen.getByLabelText('Наличност на „Червен“')).toHaveValue('10');
-      click('Запази');
+      await click('Запази');
 
       await waitFor(() => {
         expect(api.writes()).toHaveLength(2);
@@ -399,18 +404,17 @@ describe('Product form', () => {
     });
 
     it('moves the focus to the lead time before a wrong field lower in the form, although the lead time appeared later', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([], CATEGORY_LIST);
       renderAt('/products/new');
       await screen.findByLabelText('Име');
-      type('Категория', 'figures');
-      type('Име', 'Дракон');
+      await type('Категория', 'figures');
+      await type('Име', 'Дракон');
 
-      fireEvent.change(screen.getByLabelText('Вид наличност'), {
-        target: { value: 'MadeToOrder' },
-      });
-      type('Срок за изработка (дни)', '0');
-      type('SEO заглавие', 'а'.repeat(201));
-      click('Запази');
+      await user.selectOptions(screen.getByLabelText('Вид наличност'), 'MadeToOrder');
+      await type('Срок за изработка (дни)', '0');
+      await type('SEO заглавие', 'а'.repeat(201));
+      await click('Запази');
 
       await waitFor(() => {
         expect(screen.getByLabelText('Срок за изработка (дни)')).toHaveFocus();

@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   categoriesFixture,
@@ -40,10 +41,11 @@ describe('moving between pages (a single-page app does not reload, so the page h
 
   it('moves the focus to the content and announces the heading of the new page', async () => {
     stub();
+    const user = userEvent.setup();
     renderApp('/');
     await screen.findByRole('heading', { level: 1, name: 'Направено слой по слой' });
 
-    fireEvent.click(
+    await user.click(
       within(await screen.findByRole('navigation', { name: 'Категории' })).getByRole('link', {
         name: 'Puzzles',
       }),
@@ -57,10 +59,11 @@ describe('moving between pages (a single-page app does not reload, so the page h
 
   it('waits for the content of a page that has to load before it announces', async () => {
     stub();
+    const user = userEvent.setup();
     renderApp('/categories/puzzles');
     const list = await within(await findContent()).findByRole('list');
 
-    fireEvent.click(within(list).getByRole('link', { name: /Dragon/ }));
+    await user.click(within(list).getByRole('link', { name: /Dragon/ }));
 
     await waitFor(() => {
       expect(announcement()).toBe('Dragon');
@@ -70,10 +73,11 @@ describe('moving between pages (a single-page app does not reload, so the page h
 
   it('announces the home page when the user goes back to it by the name of the shop', async () => {
     stub();
+    const user = userEvent.setup();
     renderApp('/products/dragon');
     await screen.findByRole('heading', { level: 1, name: /Dragon/ });
 
-    fireEvent.click(screen.getByRole('link', { name: 'Test Shop' }));
+    await user.click(screen.getByRole('link', { name: 'Test Shop' }));
     await waitFor(() => {
       expect(announcement()).toBe('Направено слой по слой');
     });
@@ -92,10 +96,11 @@ describe('moving between pages (a single-page app does not reload, so the page h
           }),
         ),
     });
+    const user = userEvent.setup();
     renderApp('/categories/puzzles');
     const nav = await screen.findByRole('navigation', { name: 'Страниране' });
 
-    fireEvent.click(within(nav).getByRole('link', { name: 'Следваща' }));
+    await user.click(within(nav).getByRole('link', { name: 'Следваща' }));
 
     await waitFor(() => {
       expect(screen.getByRole('heading', { level: 1, name: 'Puzzles' })).toHaveFocus();

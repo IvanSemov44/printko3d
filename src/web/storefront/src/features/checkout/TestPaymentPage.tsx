@@ -1,14 +1,9 @@
-import {
-  completeTestPayment,
-  readOrder,
-  type Order,
-  type TestPaymentOutcome,
-} from '@storefront/shared';
-import { useMutation } from '@tanstack/react-query';
-import { Link, useLocation, useNavigate, useParams } from 'react-router';
+import { readOrder, type Order } from '@storefront/shared';
+import { Link, useLocation, useParams } from 'react-router';
 import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
 import { completeTestFailure } from './paymentFailure';
+import { useCompleteTestPayment } from './usePayment';
 
 interface ReturnTarget {
   order: Order;
@@ -42,17 +37,12 @@ export function TestPaymentPage() {
   const t = useT();
   const { reference = '' } = useParams();
   const target = targetFromState(useLocation().state);
-  const navigate = useNavigate();
-  const complete = useMutation({
-    mutationFn: (outcome: TestPaymentOutcome) => completeTestPayment(reference, outcome),
-    onSuccess: () => {
-      if (target === null) {
-        void navigate('/');
-      } else {
-        void navigate(`/order/${String(target.order.number)}`, { state: target });
-      }
-    },
-  });
+  const complete = useCompleteTestPayment(
+    reference,
+    target === null
+      ? { path: '/' }
+      : { path: `/order/${String(target.order.number)}`, state: target },
+  );
 
   return (
     <>

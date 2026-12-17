@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findAccessibilityViolations } from '../../testing/axe';
 import { fakeServer } from '../../testing/fakeCartServer';
@@ -22,7 +23,7 @@ function stub(server: ReturnType<typeof fakeServer>) {
 }
 
 async function openPanel(): Promise<HTMLElement> {
-  fireEvent.click(await screen.findByRole('button', { name: /^Количка, \d/ }));
+  await userEvent.setup().click(await screen.findByRole('button', { name: /^Количка, \d/ }));
   return screen.findByRole('dialog', { name: 'Количка' });
 }
 
@@ -124,7 +125,7 @@ describe('lines of the cart by state', () => {
         'aria-disabled',
         'true',
       );
-      fireEvent.click(within(panel).getByRole('button', { name: /^Махни .*Dragon/ }));
+      await userEvent.setup().click(within(panel).getByRole('button', { name: /^Махни .*Dragon/ }));
       expect(await within(panel).findByText('Количката е празна')).toBeInTheDocument();
     },
   );

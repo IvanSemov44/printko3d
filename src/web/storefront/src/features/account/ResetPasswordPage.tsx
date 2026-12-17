@@ -1,6 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ApiError, FormField, resetCustomerPassword } from '@storefront/shared';
-import { useMutation } from '@tanstack/react-query';
+import { ApiError, FormField } from '@storefront/shared';
 import { useForm } from 'react-hook-form';
 import { Link, useSearchParams } from 'react-router';
 import { formMessages } from '../../i18n';
@@ -8,6 +7,7 @@ import { PageMeta } from '../seo/PageMeta';
 import { useT } from '../store-settings/useStoreSettings';
 import { passwordFailure } from './accountErrors';
 import { PASSWORD_MIN_LENGTH, resetPasswordSchema } from './accountValidation';
+import { useResetPassword } from './useAccountMutations';
 
 const { read } = formMessages;
 
@@ -30,9 +30,7 @@ export function ResetPasswordPage() {
     defaultValues: { password: '' },
     reValidateMode: 'onSubmit',
   });
-  const reset = useMutation({
-    mutationFn: (newPassword: string) => resetCustomerPassword({ email, token, newPassword }),
-  });
+  const reset = useResetPassword(email, token);
 
   const submit = handleSubmit((input) => {
     reset.mutate(input.password);

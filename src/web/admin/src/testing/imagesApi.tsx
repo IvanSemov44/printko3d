@@ -1,6 +1,7 @@
 import type { AdminImage } from '@storefront/shared';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { vi } from 'vitest';
 import { ProductFormPage } from '../features/products/ProductFormPage';
@@ -179,14 +180,17 @@ export function file(size: number, type: string, name = 'photo.jpg') {
   return new File([new Uint8Array(size)], name, { type });
 }
 
-export function choose(selected: File | null) {
-  fireEvent.change(screen.getByLabelText('Файл със снимка'), {
-    target: { files: selected ? [selected] : [] },
-  });
+export async function choose(selected: File | null) {
+  // A person can pick any file ("All files"), so the form, not the accept attribute, has to refuse a wrong type.
+  const user = userEvent.setup({ applyAccept: false });
+  await user.upload(screen.getByLabelText('Файл със снимка'), selected ? [selected] : []);
 }
 
-export function typeAlt(value: string) {
-  fireEvent.change(screen.getByLabelText('Описание на снимката (alt текст)'), {
-    target: { value },
-  });
+export async function typeAlt(value: string) {
+  const user = userEvent.setup();
+  const field = screen.getByLabelText('Описание на снимката (alt текст)');
+  await user.clear(field);
+  if (value !== '') {
+    await user.type(field, value);
+  }
 }

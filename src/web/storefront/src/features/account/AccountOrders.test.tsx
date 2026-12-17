@@ -1,23 +1,16 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  type AccountResponder,
+  CUSTOMER as NEW_CUSTOMER,
+  stub as stubAccount,
+} from '../../testing/accountStubs';
 import { findAccessibilityViolations } from '../../testing/axe';
 import { orderFixture } from '../../testing/orderFixture';
-import {
-  categoriesFixture,
-  findContent,
-  renderApp,
-  settingsFixture,
-  stubNetwork,
-} from '../../testing/renderApp';
+import { findContent, renderApp } from '../../testing/renderApp';
 
-const CUSTOMER = {
-  email: 'buyer@example.test',
-  displayName: 'Test Buyer',
-  emailConfirmed: true,
-  hasPassword: true,
-  linkedProviders: [],
-};
+const CUSTOMER = { ...NEW_CUSTOMER, emailConfirmed: true };
 
 function row(number: number, status: string, total: number) {
   return {
@@ -34,14 +27,8 @@ function page(items: unknown[], overrides: Record<string, unknown> = {}) {
   return { items, page: 1, pageSize: 10, totalCount: items.length, totalPages: 1, ...overrides };
 }
 
-type AccountResponder = (url: string) => Response | Promise<Response>;
-
 function stub(account: AccountResponder) {
-  return stubNetwork({
-    settings: () => Response.json(settingsFixture()),
-    categories: () => Response.json(categoriesFixture()),
-    account: (url) => (url.endsWith('/me') ? Response.json(CUSTOMER) : account(url)),
-  });
+  return stubAccount((url) => (url.endsWith('/me') ? Response.json(CUSTOMER) : account(url)));
 }
 
 describe('the history of orders', () => {

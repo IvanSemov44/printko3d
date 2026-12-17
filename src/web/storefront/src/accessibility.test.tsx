@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findAccessibilityViolations } from './testing/axe';
 import {
@@ -204,11 +205,12 @@ describe('accessibility (axe, WCAG 2.1 A and AA)', () => {
             }),
           ),
       });
+      const user = userEvent.setup();
       renderApp('/products/dragon');
       await screen.findByRole('heading', { level: 1, name: 'Dragon' });
 
-      fireEvent.click(screen.getByRole('radio', { name: 'Large' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Second' }));
+      await user.click(screen.getByRole('radio', { name: 'Large' }));
+      await user.click(screen.getByRole('button', { name: 'Second' }));
 
       expect(await findAccessibilityViolations()).toEqual([]);
     });
@@ -270,6 +272,7 @@ describe('accessibility (axe, WCAG 2.1 A and AA)', () => {
 
     const links = screen.getAllByRole('link');
     expect(links[0]).toHaveAttribute('href', '#content');
+    // A positive tabindex is an attribute, not a role, so the check looks for the attribute.
     expect(
       document.querySelectorAll('[tabindex]:not([tabindex="-1"]):not([tabindex="0"])'),
     ).toHaveLength(0);

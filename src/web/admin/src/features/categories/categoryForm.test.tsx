@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BASE, DRAGONS, FIGURES, TOYS, fakeApi, renderAt, type } from '../../testing/categoriesApi';
 
@@ -22,7 +23,7 @@ describe('Category form', () => {
     renderAt('/categories/new');
     await screen.findByLabelText('Име');
 
-    type('Име', 'Щампи и ножове');
+    await type('Име', 'Щампи и ножове');
 
     expect(screen.getByLabelText(/Слъг/)).toHaveValue('shtampi-i-nozhove');
   });
@@ -32,21 +33,22 @@ describe('Category form', () => {
     renderAt('/categories/new');
     await screen.findByLabelText('Име');
 
-    type('Име', 'Фигури');
-    type('Слъг (част от адреса)', 'moi-slug');
-    type('Име', 'Фигури и играчки');
+    await type('Име', 'Фигури');
+    await type('Слъг (част от адреса)', 'moi-slug');
+    await type('Име', 'Фигури и играчки');
 
     expect(screen.getByLabelText(/Слъг/)).toHaveValue('moi-slug');
   });
 
   it('creates a category at the end of the list and goes back to the list', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([FIGURES, TOYS]);
     renderAt('/categories/new');
     await screen.findByLabelText('Име');
 
-    type('Име', 'Кутии');
-    type('Описание', 'Кутии за подаръци');
-    fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+    await type('Име', 'Кутии');
+    await type('Описание', 'Кутии за подаръци');
+    await user.click(screen.getByRole('button', { name: 'Запази' }));
 
     expect(await screen.findByRole('list', { name: 'Категории' })).toBeInTheDocument();
     expect(api.writes()).toEqual([
@@ -66,13 +68,14 @@ describe('Category form', () => {
   });
 
   it('shows what is wrong next to each field, sends nothing and moves the focus to the first one', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([]);
     renderAt('/categories/new');
     await screen.findByLabelText('Име');
-    type('Слъг (част от адреса)', 'Лош слъг');
-    type('Подредба (число)', 'x');
+    await type('Слъг (част от адреса)', 'Лош слъг');
+    await type('Подредба (число)', 'x');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+    await user.click(screen.getByRole('button', { name: 'Запази' }));
 
     const name = screen.getByLabelText('Име');
     await waitFor(() => {
@@ -86,12 +89,13 @@ describe('Category form', () => {
   });
 
   it('shows "слъгът е зает" next to the slug field and keeps what was typed', async () => {
+    const user = userEvent.setup();
     const api = fakeApi([FIGURES]);
     renderAt('/categories/new');
     await screen.findByLabelText('Име');
-    type('Име', 'Фигури');
+    await type('Име', 'Фигури');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+    await user.click(screen.getByRole('button', { name: 'Запази' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText(/Слъг/)).toHaveAccessibleDescription(/Слъгът е зает/);
@@ -103,14 +107,15 @@ describe('Category form', () => {
   });
 
   it('puts "the parent no longer exists" next to the parent field', async () => {
+    const user = userEvent.setup();
     fakeApi([FIGURES]);
     refuseNewCategory(404, 'category.parent_not_found');
     renderAt('/categories/new');
     await screen.findByLabelText('Име');
-    type('Име', 'Дракони');
-    type('Родителска категория', 'figures');
+    await type('Име', 'Дракони');
+    await type('Родителска категория', 'figures');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+    await user.click(screen.getByRole('button', { name: 'Запази' }));
 
     await waitFor(() => {
       expect(screen.getByLabelText('Родителска категория')).toHaveAccessibleDescription(
@@ -125,13 +130,14 @@ describe('Category form', () => {
     [400, 'validation.failed', 'Сървърът не прие данните. Провери полетата и опитай отново.'],
     [500, 'server.error', 'Записването не успя. Опитай отново след малко.'],
   ])('says so above the form when the server answers %i', async (status, code, text) => {
+    const user = userEvent.setup();
     fakeApi([FIGURES]);
     refuseNewCategory(status, code);
     renderAt('/categories/new');
     await screen.findByLabelText('Име');
-    type('Име', 'Кутии');
+    await type('Име', 'Кутии');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+    await user.click(screen.getByRole('button', { name: 'Запази' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text);
     expect(screen.getByLabelText('Име')).toHaveValue('Кутии');
@@ -157,7 +163,7 @@ describe('Category form', () => {
       expect(await screen.findByLabelText('Име')).toHaveValue('Фигури');
       expect(screen.getByLabelText(/Слъг/)).toHaveValue('figuri');
       expect(screen.getByLabelText(/Слъг/)).toHaveAccessibleDescription(/старите адреси/);
-      type('Име', 'Нови фигури');
+      await type('Име', 'Нови фигури');
       expect(screen.getByLabelText(/Слъг/)).toHaveValue('figuri');
     });
 
@@ -184,12 +190,13 @@ describe('Category form', () => {
     });
 
     it('saves with the version the form was loaded with and goes back to the list', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([FIGURES, TOYS]);
       renderAt('/categories/figures');
       await screen.findByLabelText('Име');
 
-      type('Име', 'Нови фигури');
-      fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+      await type('Име', 'Нови фигури');
+      await user.click(screen.getByRole('button', { name: 'Запази' }));
 
       expect(await screen.findByRole('list', { name: 'Категории' })).toBeInTheDocument();
       expect(api.writes()).toEqual([
@@ -210,12 +217,13 @@ describe('Category form', () => {
     });
 
     it('saves a category with subcategories although its parent cannot be chosen', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([FIGURES, DRAGONS, TOYS]);
       renderAt('/categories/figures');
       await screen.findByLabelText('Име');
 
-      type('Име', 'Нови фигури');
-      fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+      await type('Име', 'Нови фигури');
+      await user.click(screen.getByRole('button', { name: 'Запази' }));
 
       expect(await screen.findByRole('list', { name: 'Категории' })).toBeInTheDocument();
       expect(api.writes()).toEqual([
@@ -237,6 +245,7 @@ describe('Category form', () => {
     });
 
     it('tells about a change by someone else, and "Презареди" loads what the server has now', async () => {
+      const user = userEvent.setup();
       const api = fakeApi([FIGURES, TOYS]);
       renderAt('/categories/figures');
       await screen.findByLabelText('Име');
@@ -246,14 +255,14 @@ describe('Category form', () => {
         row.version += 1;
       }
 
-      type('Име', 'Моето име');
-      fireEvent.click(screen.getByRole('button', { name: 'Запази' }));
+      await type('Име', 'Моето име');
+      await user.click(screen.getByRole('button', { name: 'Запази' }));
 
       const alert = await screen.findByRole('alert');
       expect(alert).toHaveTextContent('Някой друг промени тази категория');
       expect(screen.getByLabelText('Име')).toHaveValue('Моето име');
 
-      fireEvent.click(within(alert).getByRole('button', { name: 'Презареди категорията' }));
+      await user.click(within(alert).getByRole('button', { name: 'Презареди категорията' }));
 
       await waitFor(() => {
         expect(screen.getByLabelText('Име')).toHaveValue('Фигурки от друг');
