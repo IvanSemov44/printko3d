@@ -4,7 +4,7 @@ using Storefront.Domain.Catalog;
 
 namespace Storefront.Application.Catalog;
 
-internal sealed class ProductImageService(IRepositoryManager repositories, IImageStorage storage)
+internal sealed class ProductImageService(IRepositoryManager repositories, IImageStorage storage) : IProductImageService
 {
     public async Task<Guid> AddImageAsync(Guid productId, NewImage input, CancellationToken cancellationToken)
     {

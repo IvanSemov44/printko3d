@@ -291,8 +291,8 @@ public sealed class ProductManagementTests
     public async Task Update_InStockToMadeToOrder_ClearsTheStockOfEveryVariant()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant("A", stock: 3), default);
-        await _services.Product.AddVariantAsync(id, Variant("B", stock: 0), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A", stock: 3), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("B", stock: 0), default);
 
         await _services.Product.UpdateAsync(
             id, Edit(Stored(id), type: FulfilmentType.MadeToOrder, leadTimeDays: 7), default);
@@ -305,8 +305,8 @@ public sealed class ProductManagementTests
     public async Task Update_MadeToOrderToInStock_NeedsTheStockOfEveryVariant()
     {
         var id = await CreateProductAsync(type: FulfilmentType.MadeToOrder, leadTimeDays: 7);
-        await _services.Product.AddVariantAsync(id, Variant("A", stock: null), default);
-        await _services.Product.AddVariantAsync(id, Variant("B", stock: null), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A", stock: null), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("B", stock: null), default);
         var first = Stored(id).Variants.First();
 
         var error = await Assert.ThrowsAsync<ValidationFailedException>(async () =>
@@ -326,7 +326,7 @@ public sealed class ProductManagementTests
     public async Task Update_MadeToOrderToInStock_RejectsNegativeStock()
     {
         var id = await CreateProductAsync(type: FulfilmentType.MadeToOrder, leadTimeDays: 7);
-        await _services.Product.AddVariantAsync(id, Variant("A", stock: null), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A", stock: null), default);
         var variant = Stored(id).Variants.Single();
 
         var error = await Assert.ThrowsAsync<ValidationFailedException>(async () =>
@@ -345,7 +345,7 @@ public sealed class ProductManagementTests
     public async Task Update_MadeToOrderToInStock_SetsTheStockAndClearsTheLeadTime()
     {
         var id = await CreateProductAsync(type: FulfilmentType.MadeToOrder, leadTimeDays: 7);
-        await _services.Product.AddVariantAsync(id, Variant("A", stock: null), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A", stock: null), default);
         var variant = Stored(id).Variants.Single();
 
         await _services.Product.UpdateAsync(
@@ -370,7 +370,7 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync();
 
         var error = await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddVariantAsync(id, Variant(sku), default));
+            () => _services.ProductVariants.AddVariantAsync(id, Variant(sku), default));
 
         Assert.Contains("sku", error.Errors.Keys);
         Assert.Empty(Stored(id).Variants);
@@ -381,10 +381,10 @@ public sealed class ProductManagementTests
     {
         var first = await CreateProductAsync("dragon");
         var second = await CreateProductAsync("phoenix");
-        await _services.Product.AddVariantAsync(first, Variant("SKU-1"), default);
+        await _services.ProductVariants.AddVariantAsync(first, Variant("SKU-1"), default);
 
         var error = await Assert.ThrowsAsync<ConflictException>(
-            () => _services.Product.AddVariantAsync(second, Variant("SKU-1"), default));
+            () => _services.ProductVariants.AddVariantAsync(second, Variant("SKU-1"), default));
 
         Assert.Equal("variant.sku_taken", error.Code);
         Assert.Empty(Stored(second).Variants);
@@ -394,7 +394,7 @@ public sealed class ProductManagementTests
     public async Task AddVariant_ToAnUnknownProduct_IsNotFoundWithTheProductCode()
     {
         var error = await Assert.ThrowsAsync<NotFoundException>(
-            () => _services.Product.AddVariantAsync(Guid.CreateVersion7(), Variant(), default));
+            () => _services.ProductVariants.AddVariantAsync(Guid.CreateVersion7(), Variant(), default));
 
         Assert.Equal("product.not_found", error.Code);
     }
@@ -403,10 +403,10 @@ public sealed class ProductManagementTests
     public async Task AddVariant_SkuOf100CharactersIsAccepted_And101IsRejected()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant(new string('A', 100)), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant(new string('A', 100)), default);
 
         var error = await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddVariantAsync(id, Variant(new string('B', 101)), default));
+            () => _services.ProductVariants.AddVariantAsync(id, Variant(new string('B', 101)), default));
         Assert.Contains("sku", error.Errors.Keys);
     }
 
@@ -420,13 +420,13 @@ public sealed class ProductManagementTests
 
         if (accepted)
         {
-            await _services.Product.AddVariantAsync(id, Variant(price: price), default);
+            await _services.ProductVariants.AddVariantAsync(id, Variant(price: price), default);
             Assert.Single(Stored(id).Variants);
         }
         else
         {
             var error = await Assert.ThrowsAsync<ValidationFailedException>(
-                () => _services.Product.AddVariantAsync(id, Variant(price: price), default));
+                () => _services.ProductVariants.AddVariantAsync(id, Variant(price: price), default));
             Assert.Contains("price", error.Errors.Keys);
         }
     }
@@ -435,10 +435,10 @@ public sealed class ProductManagementTests
     public async Task AddVariant_WeightMustNotBeNegative()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant("A", weight: 0), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A", weight: 0), default);
 
         var error = await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddVariantAsync(id, Variant("B", weight: -1), default));
+            () => _services.ProductVariants.AddVariantAsync(id, Variant("B", weight: -1), default));
 
         Assert.Contains("weightGrams", error.Errors.Keys);
     }
@@ -454,13 +454,13 @@ public sealed class ProductManagementTests
 
         if (accepted)
         {
-            await _services.Product.AddVariantAsync(id, Variant(price: price, compareAtPrice: compareAt), default);
+            await _services.ProductVariants.AddVariantAsync(id, Variant(price: price, compareAtPrice: compareAt), default);
             Assert.Single(Stored(id).Variants);
         }
         else
         {
             var error = await Assert.ThrowsAsync<ValidationFailedException>(
-                () => _services.Product.AddVariantAsync(id, Variant(price: price, compareAtPrice: compareAt), default));
+                () => _services.ProductVariants.AddVariantAsync(id, Variant(price: price, compareAtPrice: compareAt), default));
             Assert.Contains("compareAtPrice", error.Errors.Keys);
         }
     }
@@ -471,7 +471,7 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync();
 
         var error = await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddVariantAsync(id, Variant(price: 0, compareAtPrice: -1), default));
+            () => _services.ProductVariants.AddVariantAsync(id, Variant(price: 0, compareAtPrice: -1), default));
 
         Assert.Contains("compareAtPrice", error.Errors.Keys);
     }
@@ -482,7 +482,7 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync();
 
         var error = await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddVariantAsync(id, Variant(stock: null), default));
+            () => _services.ProductVariants.AddVariantAsync(id, Variant(stock: null), default));
 
         Assert.Contains("stockQuantity", error.Errors.Keys);
     }
@@ -493,10 +493,10 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync(type: FulfilmentType.MadeToOrder, leadTimeDays: 7);
 
         var error = await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddVariantAsync(id, Variant(stock: 3), default));
+            () => _services.ProductVariants.AddVariantAsync(id, Variant(stock: 3), default));
         Assert.Contains("stockQuantity", error.Errors.Keys);
 
-        await _services.Product.AddVariantAsync(id, Variant(stock: null), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant(stock: null), default);
         Assert.Single(Stored(id).Variants);
     }
 
@@ -505,21 +505,21 @@ public sealed class ProductManagementTests
     {
         var id = await CreateProductAsync();
         var ten = Enumerable.Range(0, 10).ToDictionary(i => $"k{i}", _ => "v");
-        await _services.Product.AddVariantAsync(id, Variant("A", attributes: ten), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A", attributes: ten), default);
 
         var eleven = Enumerable.Range(0, 11).ToDictionary(i => $"k{i}", _ => "v");
         var tooMany = await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddVariantAsync(id, Variant("B", attributes: eleven), default));
-        var longKey = await Assert.ThrowsAsync<ValidationFailedException>(() => _services.Product.AddVariantAsync(
+            () => _services.ProductVariants.AddVariantAsync(id, Variant("B", attributes: eleven), default));
+        var longKey = await Assert.ThrowsAsync<ValidationFailedException>(() => _services.ProductVariants.AddVariantAsync(
             id, Variant("C", attributes: new Dictionary<string, string> { [new string('k', 51)] = "v" }), default));
-        var longValue = await Assert.ThrowsAsync<ValidationFailedException>(() => _services.Product.AddVariantAsync(
+        var longValue = await Assert.ThrowsAsync<ValidationFailedException>(() => _services.ProductVariants.AddVariantAsync(
             id, Variant("D", attributes: new Dictionary<string, string> { ["k"] = new string('v', 101) }), default));
-        var blankKey = await Assert.ThrowsAsync<ValidationFailedException>(() => _services.Product.AddVariantAsync(
+        var blankKey = await Assert.ThrowsAsync<ValidationFailedException>(() => _services.ProductVariants.AddVariantAsync(
             id, Variant("E", attributes: new Dictionary<string, string> { [" "] = "v" }), default));
 
         Assert.All([tooMany, longKey, longValue, blankKey], e => Assert.Contains("attributes", e.Errors.Keys));
 
-        await _services.Product.AddVariantAsync(id, Variant("F", attributes: new Dictionary<string, string>
+        await _services.ProductVariants.AddVariantAsync(id, Variant("F", attributes: new Dictionary<string, string>
         {
             [new string('k', 50)] = new string('v', 100),
         }), default);
@@ -529,10 +529,10 @@ public sealed class ProductManagementTests
     public async Task UpdateVariant_ChangesTheFields_AndKeepsItsOwnSku()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant("SKU-1"), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("SKU-1"), default);
         var variant = Stored(id).Variants.Single();
 
-        await _services.Product.UpdateVariantAsync(
+        await _services.ProductVariants.UpdateVariantAsync(
             id, variant.Id, new UpdateVariant("SKU-1", "Red", 250, 20, 300, 9), default);
 
         Assert.Equal("Red", variant.Name);
@@ -545,11 +545,11 @@ public sealed class ProductManagementTests
     public async Task UpdateVariant_ToTheSkuOfAnotherVariant_IsAConflictWithTheVariantCode()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant("A"), default);
-        await _services.Product.AddVariantAsync(id, Variant("B"), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A"), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("B"), default);
         var second = Stored(id).Variants.Single(v => v.Sku == "B");
 
-        var error = await Assert.ThrowsAsync<ConflictException>(() => _services.Product.UpdateVariantAsync(
+        var error = await Assert.ThrowsAsync<ConflictException>(() => _services.ProductVariants.UpdateVariantAsync(
             id, second.Id, new UpdateVariant("A", "Blue", 100, 10, null, 5), default));
 
         Assert.Equal("variant.sku_taken", error.Code);
@@ -561,7 +561,7 @@ public sealed class ProductManagementTests
     {
         var id = await CreateProductAsync();
 
-        var error = await Assert.ThrowsAsync<NotFoundException>(() => _services.Product.UpdateVariantAsync(
+        var error = await Assert.ThrowsAsync<NotFoundException>(() => _services.ProductVariants.UpdateVariantAsync(
             id, Guid.CreateVersion7(), new UpdateVariant("A", "Blue", 100, 10, null, 5), default));
 
         Assert.Equal("variant.not_found", error.Code);
@@ -572,10 +572,10 @@ public sealed class ProductManagementTests
     {
         var first = await CreateProductAsync("dragon");
         var second = await CreateProductAsync("phoenix");
-        await _services.Product.AddVariantAsync(first, Variant("A"), default);
+        await _services.ProductVariants.AddVariantAsync(first, Variant("A"), default);
         var variant = Stored(first).Variants.Single();
 
-        var error = await Assert.ThrowsAsync<NotFoundException>(() => _services.Product.UpdateVariantAsync(
+        var error = await Assert.ThrowsAsync<NotFoundException>(() => _services.ProductVariants.UpdateVariantAsync(
             second, variant.Id, new UpdateVariant("A", "Blue", 100, 10, null, 5), default));
 
         Assert.Equal("variant.not_found", error.Code);
@@ -585,10 +585,10 @@ public sealed class ProductManagementTests
     public async Task UpdateVariant_FollowsTheSameRulesAsAdding()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant("A"), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A"), default);
         var variant = Stored(id).Variants.Single();
 
-        var error = await Assert.ThrowsAsync<ValidationFailedException>(() => _services.Product.UpdateVariantAsync(
+        var error = await Assert.ThrowsAsync<ValidationFailedException>(() => _services.ProductVariants.UpdateVariantAsync(
             id, variant.Id, new UpdateVariant("A", "Blue", 100, 10, CompareAtPrice: 99, StockQuantity: null), default));
 
         Assert.Contains("compareAtPrice", error.Errors.Keys);
@@ -602,7 +602,7 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync();
         foreach (var (sku, index) in skus.Select((sku, index) => (sku, index)))
         {
-            await _services.Product.AddVariantAsync(id, Variant(sku, sortOrder: index), default);
+            await _services.ProductVariants.AddVariantAsync(id, Variant(sku, sortOrder: index), default);
         }
 
         await _services.Product.SetStatusAsync(id, ProductStatus.Published, Stored(id).Version, default);
@@ -616,7 +616,7 @@ public sealed class ProductManagementTests
     {
         var id = await PublishedWithVariantsAsync("A", "B");
 
-        await _services.Product.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
+        await _services.ProductVariants.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
 
         Assert.False(VariantOf(id, "A").IsActive);
         Assert.True(VariantOf(id, "B").IsActive);
@@ -626,10 +626,10 @@ public sealed class ProductManagementTests
     public async Task Deactivating_TheLastActiveVariantOfAPublishedProduct_IsAConflict()
     {
         var id = await PublishedWithVariantsAsync("A", "B");
-        await _services.Product.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
+        await _services.ProductVariants.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
 
         var error = await Assert.ThrowsAsync<ConflictException>(
-            () => _services.Product.SetVariantActiveAsync(id, VariantOf(id, "B").Id, false, default));
+            () => _services.ProductVariants.SetVariantActiveAsync(id, VariantOf(id, "B").Id, false, default));
 
         Assert.Equal("variant.last_active", error.Code);
         Assert.True(VariantOf(id, "B").IsActive);
@@ -639,9 +639,9 @@ public sealed class ProductManagementTests
     public async Task Deactivating_TheOnlyVariantOfADraftProduct_IsAccepted()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant("A"), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A"), default);
 
-        await _services.Product.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
+        await _services.ProductVariants.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
 
         Assert.False(VariantOf(id, "A").IsActive);
     }
@@ -650,9 +650,9 @@ public sealed class ProductManagementTests
     public async Task Activating_AVariant_IsAccepted()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant("A", isActive: false), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A", isActive: false), default);
 
-        await _services.Product.SetVariantActiveAsync(id, VariantOf(id, "A").Id, true, default);
+        await _services.ProductVariants.SetVariantActiveAsync(id, VariantOf(id, "A").Id, true, default);
 
         Assert.True(VariantOf(id, "A").IsActive);
     }
@@ -661,9 +661,9 @@ public sealed class ProductManagementTests
     public async Task Deactivating_AnAlreadyInactiveVariantOfAPublishedProduct_IsAccepted()
     {
         var id = await PublishedWithVariantsAsync("A", "B");
-        await _services.Product.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
+        await _services.ProductVariants.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
 
-        await _services.Product.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
+        await _services.ProductVariants.SetVariantActiveAsync(id, VariantOf(id, "A").Id, false, default);
 
         Assert.False(VariantOf(id, "A").IsActive);
     }
@@ -677,13 +677,13 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync();
         foreach (var sku in new[] { "A", "B", "C" })
         {
-            await _services.Product.AddVariantAsync(id, Variant(sku, sortOrder: 5), default);
+            await _services.ProductVariants.AddVariantAsync(id, Variant(sku, sortOrder: 5), default);
         }
 
         // Equal numbers are shown in id order, so the expected order is read before the move.
         var before = Stored(id).Variants.OrderBy(v => v.SortOrder).ThenBy(v => v.Id).Select(v => v.Sku).ToArray();
 
-        await _services.Product.MoveVariantAsync(id, VariantOf(id, before[0]).Id, MoveDirection.Down, default);
+        await _services.ProductVariants.MoveVariantAsync(id, VariantOf(id, before[0]).Id, MoveDirection.Down, default);
 
         Assert.Equal([before[1], before[0], before[2]], Stored(id).Variants.OrderBy(v => v.SortOrder).Select(v => v.Sku));
         Assert.Equal([0, 1, 2], Stored(id).Variants.Select(v => v.SortOrder).Order());
@@ -695,10 +695,10 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync();
         foreach (var (sku, index) in new[] { "A", "B", "C" }.Select((s, i) => (s, i)))
         {
-            await _services.Product.AddVariantAsync(id, Variant(sku, sortOrder: index), default);
+            await _services.ProductVariants.AddVariantAsync(id, Variant(sku, sortOrder: index), default);
         }
 
-        await _services.Product.MoveVariantAsync(id, VariantOf(id, "C").Id, MoveDirection.Up, default);
+        await _services.ProductVariants.MoveVariantAsync(id, VariantOf(id, "C").Id, MoveDirection.Up, default);
 
         Assert.Equal(["A", "C", "B"], SkuOrder(Stored(id)));
     }
@@ -709,10 +709,10 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync();
         foreach (var (sku, index) in new[] { "A", "B" }.Select((s, i) => (s, i)))
         {
-            await _services.Product.AddVariantAsync(id, Variant(sku, sortOrder: index), default);
+            await _services.ProductVariants.AddVariantAsync(id, Variant(sku, sortOrder: index), default);
         }
 
-        await _services.Product.MoveVariantAsync(id, VariantOf(id, "A").Id, MoveDirection.Up, default);
+        await _services.ProductVariants.MoveVariantAsync(id, VariantOf(id, "A").Id, MoveDirection.Up, default);
 
         Assert.Equal(["A", "B"], SkuOrder(Stored(id)));
     }
@@ -723,10 +723,10 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync();
         foreach (var (sku, index) in new[] { "A", "B" }.Select((s, i) => (s, i)))
         {
-            await _services.Product.AddVariantAsync(id, Variant(sku, sortOrder: index), default);
+            await _services.ProductVariants.AddVariantAsync(id, Variant(sku, sortOrder: index), default);
         }
 
-        await _services.Product.MoveVariantAsync(id, VariantOf(id, "B").Id, MoveDirection.Down, default);
+        await _services.ProductVariants.MoveVariantAsync(id, VariantOf(id, "B").Id, MoveDirection.Down, default);
 
         Assert.Equal(["A", "B"], SkuOrder(Stored(id)));
     }
@@ -737,7 +737,7 @@ public sealed class ProductManagementTests
         var id = await CreateProductAsync();
 
         var error = await Assert.ThrowsAsync<NotFoundException>(
-            () => _services.Product.MoveVariantAsync(id, Guid.CreateVersion7(), MoveDirection.Up, default));
+            () => _services.ProductVariants.MoveVariantAsync(id, Guid.CreateVersion7(), MoveDirection.Up, default));
 
         Assert.Equal("variant.not_found", error.Code);
     }
@@ -748,7 +748,7 @@ public sealed class ProductManagementTests
     public async Task Publishing_NeedsAnActiveVariant()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant("A", isActive: false), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A", isActive: false), default);
 
         var error = await Assert.ThrowsAsync<ConflictException>(
             () => _services.Product.SetStatusAsync(id, ProductStatus.Published, Stored(id).Version, default));
@@ -772,8 +772,8 @@ public sealed class ProductManagementTests
     public async Task Publishing_AProductWithAnActiveVariant_IsAccepted_EvenWithInactiveOnesBesideIt()
     {
         var id = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(id, Variant("A", isActive: false), default);
-        await _services.Product.AddVariantAsync(id, Variant("B"), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("A", isActive: false), default);
+        await _services.ProductVariants.AddVariantAsync(id, Variant("B"), default);
 
         await _services.Product.SetStatusAsync(id, ProductStatus.Published, Stored(id).Version, default);
 

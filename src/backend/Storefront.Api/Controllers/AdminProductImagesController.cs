@@ -36,7 +36,7 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
         Guid id, [FromForm] UploadImageRequest request, CancellationToken cancellationToken)
     {
         await using var content = request.File.OpenReadStream();
-        await services.Product.UploadImageAsync(id, request.ToModel(content), cancellationToken);
+        await services.ProductImages.UploadImageAsync(id, request.ToModel(content), cancellationToken);
         var product = await services.Product.GetAsync(id, cancellationToken);
         return CreatedAtAction(nameof(AdminProductsController.Get), "AdminProducts", new { id }, product);
     }
@@ -52,7 +52,7 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
     public async Task<ActionResult<ProductAdminDto>> Update(
         Guid id, Guid imageId, UpdateImageRequest request, CancellationToken cancellationToken)
     {
-        await services.Product.UpdateImageAsync(id, imageId, request.ToModel(), cancellationToken);
+        await services.ProductImages.UpdateImageAsync(id, imageId, request.ToModel(), cancellationToken);
         return Ok(await services.Product.GetAsync(id, cancellationToken));
     }
 
@@ -67,7 +67,7 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
     public async Task<ActionResult<ProductAdminDto>> SetPrimary(
         Guid id, Guid imageId, CancellationToken cancellationToken)
     {
-        await services.Product.SetPrimaryImageAsync(id, imageId, cancellationToken);
+        await services.ProductImages.SetPrimaryImageAsync(id, imageId, cancellationToken);
         return Ok(await services.Product.GetAsync(id, cancellationToken));
     }
 
@@ -82,7 +82,7 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
     public async Task<ActionResult<ProductAdminDto>> Move(
         Guid id, Guid imageId, MoveImageRequest request, CancellationToken cancellationToken)
     {
-        await services.Product.MoveImageAsync(id, imageId, request.Direction, cancellationToken);
+        await services.ProductImages.MoveImageAsync(id, imageId, request.Direction, cancellationToken);
         return Ok(await services.Product.GetAsync(id, cancellationToken));
     }
 
@@ -98,7 +98,7 @@ public sealed class AdminProductImagesController(IServiceManager services) : Con
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     public async Task<ActionResult> Delete(Guid id, Guid imageId, CancellationToken cancellationToken)
     {
-        await services.Product.DeleteImageAsync(id, imageId, cancellationToken);
+        await services.ProductImages.DeleteImageAsync(id, imageId, cancellationToken);
         return NoContent();
     }
 }

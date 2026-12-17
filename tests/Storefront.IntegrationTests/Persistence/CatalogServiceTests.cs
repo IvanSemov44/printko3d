@@ -21,7 +21,7 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
         var productId = await services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", "dragon", "Short", "Long", FulfilmentType.InStock),
             default);
-        await services.Product.AddVariantAsync(
+        await services.ProductVariants.AddVariantAsync(
             productId,
             new NewVariant("DRG-001", "Blue", 1500, 100, StockQuantity: 5),
             default);
@@ -85,9 +85,9 @@ public sealed class CatalogServiceTests(PostgresFixture postgres)
         var second = await services.Product.CreateAsync(
             new NewProduct(categoryId, "Phoenix", "phoenix", "Short", "Long", FulfilmentType.InStock),
             default);
-        await services.Product.AddVariantAsync(first, new NewVariant("DRG-001", "Blue", 1500, 100, StockQuantity: 5), default);
+        await services.ProductVariants.AddVariantAsync(first, new NewVariant("DRG-001", "Blue", 1500, 100, StockQuantity: 5), default);
 
-        var error = await Assert.ThrowsAsync<ConflictException>(() => services.Product.AddVariantAsync(
+        var error = await Assert.ThrowsAsync<ConflictException>(() => services.ProductVariants.AddVariantAsync(
             second,
             new NewVariant("DRG-001", "Red", 1500, 100, StockQuantity: 5),
             default));

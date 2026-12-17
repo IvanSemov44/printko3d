@@ -4,7 +4,7 @@ using Storefront.Domain.Catalog;
 
 namespace Storefront.Application.Catalog;
 
-internal sealed class ProductVariantService(IRepositoryManager repositories)
+internal sealed class ProductVariantService(IRepositoryManager repositories) : IProductVariantService
 {
     public async Task<Guid> AddVariantAsync(Guid productId, NewVariant input, CancellationToken cancellationToken)
     {

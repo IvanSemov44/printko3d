@@ -11,6 +11,10 @@ public interface IServiceManager
 
     IProductService Product { get; }
 
+    IProductVariantService ProductVariants { get; }
+
+    IProductImageService ProductImages { get; }
+
     IStoreSettingsService StoreSettings { get; }
 
     ICatalogReadService Catalog { get; }

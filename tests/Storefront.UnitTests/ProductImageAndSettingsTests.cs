@@ -18,7 +18,7 @@ public sealed class ProductImageAndSettingsTests
         var productId = await _services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", slug, "Short", "Long", FulfilmentType.InStock),
             default);
-        await _services.Product.AddVariantAsync(productId, new NewVariant(sku, "Blue", 100, 10, StockQuantity: 5), default);
+        await _services.ProductVariants.AddVariantAsync(productId, new NewVariant(sku, "Blue", 100, 10, StockQuantity: 5), default);
         return productId;
     }
 
@@ -33,7 +33,7 @@ public sealed class ProductImageAndSettingsTests
     {
         var productId = await CreateProductAsync();
 
-        await _services.Product.AddImageAsync(productId, new NewImage("k/1.jpg", "Alt"), default);
+        await _services.ProductImages.AddImageAsync(productId, new NewImage("k/1.jpg", "Alt"), default);
 
         Assert.True(Assert.Single(_repositories.Products[0].Images).IsPrimary);
     }
@@ -42,9 +42,9 @@ public sealed class ProductImageAndSettingsTests
     public async Task NewPrimaryImage_ReplacesTheOldOne()
     {
         var productId = await CreateProductAsync();
-        await _services.Product.AddImageAsync(productId, new NewImage("k/1.jpg", "Alt"), default);
+        await _services.ProductImages.AddImageAsync(productId, new NewImage("k/1.jpg", "Alt"), default);
 
-        await _services.Product.AddImageAsync(productId, new NewImage("k/2.jpg", "Alt", IsPrimary: true), default);
+        await _services.ProductImages.AddImageAsync(productId, new NewImage("k/2.jpg", "Alt", IsPrimary: true), default);
 
         var primary = Assert.Single(_repositories.Products[0].Images, i => i.IsPrimary);
         Assert.Equal("k/2.jpg", primary.StorageKey);
@@ -54,9 +54,9 @@ public sealed class ProductImageAndSettingsTests
     public async Task NonPrimaryImage_KeepsTheExistingPrimary()
     {
         var productId = await CreateProductAsync();
-        await _services.Product.AddImageAsync(productId, new NewImage("k/1.jpg", "Alt"), default);
+        await _services.ProductImages.AddImageAsync(productId, new NewImage("k/1.jpg", "Alt"), default);
 
-        await _services.Product.AddImageAsync(productId, new NewImage("k/2.jpg", "Alt"), default);
+        await _services.ProductImages.AddImageAsync(productId, new NewImage("k/2.jpg", "Alt"), default);
 
         var primary = Assert.Single(_repositories.Products[0].Images, i => i.IsPrimary);
         Assert.Equal("k/1.jpg", primary.StorageKey);
@@ -69,7 +69,7 @@ public sealed class ProductImageAndSettingsTests
         var otherId = await CreateProductAsync("owl", "SKU-2");
         var otherVariantId = _repositories.Products.Single(p => p.Id == otherId).Variants.Single().Id;
 
-        await Assert.ThrowsAsync<ValidationFailedException>(() => _services.Product.AddImageAsync(
+        await Assert.ThrowsAsync<ValidationFailedException>(() => _services.ProductImages.AddImageAsync(
             productId, new NewImage("k/1.jpg", "Alt", VariantId: otherVariantId), default));
         Assert.Empty(_repositories.Products.Single(p => p.Id == productId).Images);
     }
@@ -80,7 +80,7 @@ public sealed class ProductImageAndSettingsTests
         var productId = await CreateProductAsync();
         var variantId = _repositories.Products[0].Variants.Single().Id;
 
-        await _services.Product.AddImageAsync(productId, new NewImage("k/1.jpg", "Alt", VariantId: variantId), default);
+        await _services.ProductImages.AddImageAsync(productId, new NewImage("k/1.jpg", "Alt", VariantId: variantId), default);
 
         Assert.Equal(variantId, Assert.Single(_repositories.Products[0].Images).VariantId);
     }
@@ -93,7 +93,7 @@ public sealed class ProductImageAndSettingsTests
         var productId = await CreateProductAsync();
 
         await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddImageAsync(productId, new NewImage(key, alt), default));
+            () => _services.ProductImages.AddImageAsync(productId, new NewImage(key, alt), default));
     }
 
     [Fact]

@@ -38,12 +38,12 @@ public sealed class ProductImageManagementTests
         var productId = await _services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", slug, "Short", "Long", FulfilmentType.InStock),
             default);
-        await _services.Product.AddVariantAsync(productId, new NewVariant(sku, "Blue", 100, 10, StockQuantity: 5), default);
+        await _services.ProductVariants.AddVariantAsync(productId, new NewVariant(sku, "Blue", 100, 10, StockQuantity: 5), default);
         return productId;
     }
 
     private Task<Guid> UploadAsync(Guid productId, byte[]? content = null, string alt = "A dragon", Guid? variantId = null) =>
-        _services.Product.UploadImageAsync(
+        _services.ProductImages.UploadImageAsync(
             productId, new NewImageUpload(new MemoryStream(content ?? Jpeg()), alt, variantId), default);
 
     private static void AssertOrder(Product product, params Guid[] expected) =>
@@ -301,7 +301,7 @@ public sealed class ProductImageManagementTests
         var imageId = await UploadAsync(productId);
         var variantId = Product.Variants.Single().Id;
 
-        await _services.Product.UpdateImageAsync(productId, imageId, new UpdateImage(" New alt ", variantId), default);
+        await _services.ProductImages.UpdateImageAsync(productId, imageId, new UpdateImage(" New alt ", variantId), default);
 
         var image = Product.Images.Single();
         Assert.Equal("New alt", image.AltText);
@@ -314,7 +314,7 @@ public sealed class ProductImageManagementTests
         var productId = await CreateProductAsync();
         var imageId = await UploadAsync(productId, variantId: Product.Variants.Single().Id);
 
-        await _services.Product.UpdateImageAsync(productId, imageId, new UpdateImage("Alt", null), default);
+        await _services.ProductImages.UpdateImageAsync(productId, imageId, new UpdateImage("Alt", null), default);
 
         Assert.Null(Product.Images.Single().VariantId);
     }
@@ -328,9 +328,9 @@ public sealed class ProductImageManagementTests
         var imageId = await UploadAsync(productId, alt: "Keep me");
 
         await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.UpdateImageAsync(productId, imageId, new UpdateImage(new string('a', 301)), default));
+            () => _services.ProductImages.UpdateImageAsync(productId, imageId, new UpdateImage(new string('a', 301)), default));
         await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.UpdateImageAsync(productId, imageId, new UpdateImage("Alt", foreignVariant), default));
+            () => _services.ProductImages.UpdateImageAsync(productId, imageId, new UpdateImage("Alt", foreignVariant), default));
 
         Assert.Equal("Keep me", _repositories.Products.Single(p => p.Id == productId).Images.Single().AltText);
     }
@@ -343,7 +343,7 @@ public sealed class ProductImageManagementTests
         var imageOfOther = await UploadAsync(otherId);
 
         var error = await Assert.ThrowsAsync<NotFoundException>(
-            () => _services.Product.UpdateImageAsync(productId, imageOfOther, new UpdateImage("Alt"), default));
+            () => _services.ProductImages.UpdateImageAsync(productId, imageOfOther, new UpdateImage("Alt"), default));
 
         Assert.Equal("image.not_found", error.Code);
     }
@@ -357,7 +357,7 @@ public sealed class ProductImageManagementTests
         var first = await UploadAsync(productId);
         var second = await UploadAsync(productId);
 
-        await _services.Product.SetPrimaryImageAsync(productId, second, default);
+        await _services.ProductImages.SetPrimaryImageAsync(productId, second, default);
 
         var primary = Assert.Single(Product.Images, i => i.IsPrimary);
         Assert.Equal(second, primary.Id);
@@ -372,7 +372,7 @@ public sealed class ProductImageManagementTests
         await UploadAsync(productId);
         var savesBefore = _repositories.SaveCount;
 
-        await _services.Product.SetPrimaryImageAsync(productId, first, default);
+        await _services.ProductImages.SetPrimaryImageAsync(productId, first, default);
 
         Assert.Equal(first, Assert.Single(Product.Images, i => i.IsPrimary).Id);
         Assert.Equal(savesBefore, _repositories.SaveCount);
@@ -385,7 +385,7 @@ public sealed class ProductImageManagementTests
         await UploadAsync(productId);
 
         await Assert.ThrowsAsync<NotFoundException>(
-            () => _services.Product.SetPrimaryImageAsync(productId, Guid.CreateVersion7(), default));
+            () => _services.ProductImages.SetPrimaryImageAsync(productId, Guid.CreateVersion7(), default));
     }
 
     // ----- order -----
@@ -398,7 +398,7 @@ public sealed class ProductImageManagementTests
         var b = await UploadAsync(productId);
         var c = await UploadAsync(productId);
 
-        await _services.Product.MoveImageAsync(productId, c, MoveDirection.Up, default);
+        await _services.ProductImages.MoveImageAsync(productId, c, MoveDirection.Up, default);
 
         AssertOrder(Product, a, c, b);
         Assert.Equal([0, 1, 2], Product.Images.Select(i => i.SortOrder).Order());
@@ -411,7 +411,7 @@ public sealed class ProductImageManagementTests
         var a = await UploadAsync(productId);
         var b = await UploadAsync(productId);
 
-        await _services.Product.MoveImageAsync(productId, a, MoveDirection.Up, default);
+        await _services.ProductImages.MoveImageAsync(productId, a, MoveDirection.Up, default);
 
         AssertOrder(Product, a, b);
     }
@@ -423,7 +423,7 @@ public sealed class ProductImageManagementTests
         var a = await UploadAsync(productId);
         var b = await UploadAsync(productId);
 
-        await _services.Product.MoveImageAsync(productId, b, MoveDirection.Down, default);
+        await _services.ProductImages.MoveImageAsync(productId, b, MoveDirection.Down, default);
 
         AssertOrder(Product, a, b);
     }
@@ -439,7 +439,7 @@ public sealed class ProductImageManagementTests
         Product.Images.Single(i => i.Id == b).SortOrder = 5;
         Product.Images.Single(i => i.Id == c).SortOrder = 9;
 
-        await _services.Product.MoveImageAsync(productId, c, MoveDirection.Up, default);
+        await _services.ProductImages.MoveImageAsync(productId, c, MoveDirection.Up, default);
 
         Assert.Equal([0, 1, 2], Product.Images.Select(i => i.SortOrder).Order());
         Assert.Equal(1, Product.Images.Single(i => i.Id == c).SortOrder);
@@ -455,7 +455,7 @@ public sealed class ProductImageManagementTests
         var second = await UploadAsync(productId);
         var key = Product.Images.Single(i => i.Id == second).StorageKey;
 
-        await _services.Product.DeleteImageAsync(productId, second, default);
+        await _services.ProductImages.DeleteImageAsync(productId, second, default);
 
         Assert.Equal(first, Assert.Single(Product.Images).Id);
         Assert.DoesNotContain(key, _storage.Files.Keys);
@@ -469,7 +469,7 @@ public sealed class ProductImageManagementTests
         var b = await UploadAsync(productId);
         var c = await UploadAsync(productId);
 
-        await _services.Product.DeleteImageAsync(productId, a, default);
+        await _services.ProductImages.DeleteImageAsync(productId, a, default);
 
         var primary = Assert.Single(Product.Images, i => i.IsPrimary);
         Assert.Equal(b, primary.Id);
@@ -484,7 +484,7 @@ public sealed class ProductImageManagementTests
         var a = await UploadAsync(productId);
         var b = await UploadAsync(productId);
 
-        await _services.Product.DeleteImageAsync(productId, b, default);
+        await _services.ProductImages.DeleteImageAsync(productId, b, default);
 
         Assert.Equal(a, Assert.Single(Product.Images, i => i.IsPrimary).Id);
     }
@@ -495,7 +495,7 @@ public sealed class ProductImageManagementTests
         var productId = await CreateProductAsync();
         var only = await UploadAsync(productId);
 
-        await _services.Product.DeleteImageAsync(productId, only, default);
+        await _services.ProductImages.DeleteImageAsync(productId, only, default);
 
         Assert.Empty(Product.Images);
         Assert.Empty(_storage.Files);
@@ -509,7 +509,7 @@ public sealed class ProductImageManagementTests
         _repositories.SaveFailure = new InvalidOperationException("database is down");
 
         await Assert.ThrowsAsync<InvalidOperationException>(
-            () => _services.Product.DeleteImageAsync(productId, imageId, default));
+            () => _services.ProductImages.DeleteImageAsync(productId, imageId, default));
 
         // A row that points at a missing file is the one thing that must never happen.
         Assert.Single(_storage.Files);
@@ -522,7 +522,7 @@ public sealed class ProductImageManagementTests
         var productId = await CreateProductAsync();
 
         var error = await Assert.ThrowsAsync<NotFoundException>(
-            () => _services.Product.DeleteImageAsync(productId, Guid.CreateVersion7(), default));
+            () => _services.ProductImages.DeleteImageAsync(productId, Guid.CreateVersion7(), default));
 
         Assert.Equal("image.not_found", error.Code);
     }

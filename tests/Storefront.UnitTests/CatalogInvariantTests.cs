@@ -80,7 +80,7 @@ public sealed class CatalogInvariantTests
         var productId = await CreateProductAsync();
 
         await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddVariantAsync(productId, Variant(price: -1), default));
+            () => _services.ProductVariants.AddVariantAsync(productId, Variant(price: -1), default));
         Assert.Empty(_repositories.Products[0].Variants);
     }
 
@@ -90,7 +90,7 @@ public sealed class CatalogInvariantTests
         var productId = await CreateProductAsync();
 
         await Assert.ThrowsAsync<ValidationFailedException>(
-            () => _services.Product.AddVariantAsync(productId, Variant(stockQuantity: -1), default));
+            () => _services.ProductVariants.AddVariantAsync(productId, Variant(stockQuantity: -1), default));
     }
 
     [Fact]
@@ -98,7 +98,7 @@ public sealed class CatalogInvariantTests
     {
         var productId = await CreateProductAsync();
 
-        await _services.Product.AddVariantAsync(productId, Variant(price: 0, stockQuantity: 0), default);
+        await _services.ProductVariants.AddVariantAsync(productId, Variant(price: 0, stockQuantity: 0), default);
 
         var variant = Assert.Single(_repositories.Products[0].Variants);
         Assert.Equal(0, variant.Price);
@@ -140,7 +140,7 @@ public sealed class CatalogInvariantTests
     public async Task Product_WithAVariant_CanBePublished()
     {
         var productId = await CreateProductAsync();
-        await _services.Product.AddVariantAsync(productId, Variant(), default);
+        await _services.ProductVariants.AddVariantAsync(productId, Variant(), default);
 
         await _services.Product.PublishAsync(productId, default);
 

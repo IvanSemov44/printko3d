@@ -102,7 +102,7 @@ public sealed class DemoDataSeeder(
         var variantIds = new List<Guid>();
         foreach (var variant in plan.Variants)
         {
-            variantIds.Add(await services.Product.AddVariantAsync(
+            variantIds.Add(await services.ProductVariants.AddVariantAsync(
                 productId,
                 new NewVariant(
                     variant.Sku,
@@ -120,7 +120,7 @@ public sealed class DemoDataSeeder(
         for (var n = 1; n <= ImagesPerProduct; n++)
         {
             Guid? variantId = n > 1 && variantIds.Count > 1 ? variantIds[n - 2] : null;
-            await services.Product.AddImageAsync(
+            await services.ProductImages.AddImageAsync(
                 productId,
                 new NewImage(
                     $"demo/{plan.CategorySlug}/{plan.Slug}-{n}.jpg",
