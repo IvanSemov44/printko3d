@@ -11,9 +11,10 @@ namespace Storefront.IntegrationTests.Architecture;
 public sealed partial class TestStyleTests
 {
     // Task 39a, 2026-12-16: 171 and 19. Task 39f lowered them part by part (with the testing folders counted from 39f-3)
-    // to 4 and 14: what is left are events userEvent cannot send (a file that does not load, a colour picker) and
+    // to 6 and 14: what is left are events userEvent cannot send (a file that does not load, a colour picker, Esc on a
+    // dialog in jsdom) and
     // elements without a role, each with a comment. Lower these in the change that removes calls.
-    private const int FireEventCeiling = 4;
+    private const int FireEventCeiling = 6;
     private const int QuerySelectorCeiling = 14;
 
     [Fact]
@@ -59,7 +60,8 @@ public sealed partial class TestStyleTests
             .Distinct()
             .ToList();
 
-    [GeneratedRegex(@"\bfireEvent\.[a-zA-Z]+")]
+    // Both forms: fireEvent.click(...) and fireEvent(element, event).
+    [GeneratedRegex(@"\bfireEvent(\.[a-zA-Z]+)?\s*\(")]
     private static partial Regex FireEventCall();
 
     [GeneratedRegex(@"\.querySelector(All)?\(")]
