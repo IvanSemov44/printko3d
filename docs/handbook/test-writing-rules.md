@@ -351,7 +351,7 @@ Assert.Equal(slug, Assert.Single(_repositories.Categories).Slug);
 
 **Правило:** Границата и начинът на делене са в [testing.md](testing.md) („Голям тестов файл“) и важат и за C# тестове, не само за `.tsx`: делене по поведение, помощниците в споделен файл, тест, копиран във втори файл, е знак, че липсва помощник. В C# тестове делението е на клас `<Област><Тема>Tests` в отделни файлове; общите помощници са в `internal static class` до тях (`CatalogData`).
 
-**Образец:** `CatalogConstraintTests` + `CatalogData` (общ помощник). **Днес:** **Не**: C# тестови файлове над 500 реда: `ProductManagementTests` 815, `AdminProductsApiTests` 796, `ProductImageManagementTests` 529, `AdminProductImagesApiTests` 516 (D40). Frontend: D24.
+**Образец:** `CatalogConstraintTests` + `CatalogData` (общ помощник); `ProductManagementTestBase` с класове по поведение (`ProductCreationTests`, `ProductVariantTests`…), когато помощниците държат състояние. **Днес:** Да за C# (D40 платен в задача 39e). Frontend: D24.
 
 ## Връзки с другите правила
 
@@ -377,4 +377,3 @@ Assert.Equal(slug, Assert.Single(_repositories.Categories).Slug);
 - TW5: цикли с `Assert` вътре в теста (D41).
 - TW9: класове и `querySelector` вместо роля и етикет (D42).
 - TW18: `SitemapTests` сравнява с `DateTimeOffset.UtcNow` (D44).
-- TW21: C# тестови файлове над 500 реда (D40).

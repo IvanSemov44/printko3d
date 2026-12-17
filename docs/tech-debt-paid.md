@@ -2,6 +2,12 @@
 
 Архив на платения дълг от [tech-debt.md](tech-debt.md), най-новото отгоре. Тук редове не се променят; нов платен ред се добавя най-отгоре, с номера на задачата.
 
+Задача 39e (D40):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D40 | Тестови файлове с C# над 500 реда (TW21): `ProductManagementTests` 815, `AdminProductsApiTests` 796, `ProductImageManagementTests` 529, `AdminProductImagesApiTests` 520 | Всеки файл е абстрактен базов клас с помощниците си (`ProductManagementTestBase`, `ProductImageManagementTestBase`, `AdminProductsApiTestBase`, `AdminProductImagesApiTestBase`; помощниците са `private protected`, защото типовете им са `internal`) и класове по поведение: `ProductCreationTests`, `ProductEditingTests`, `ProductVariantTests`, `ProductVariantActivationTests`, `ProductStatusTests`; `ProductImageUploadTests`, `ProductImageChangeTests`; `AdminProductsApiTests`, `AdminProductVariantsApiTests`, `AdminProductStatusAndListApiTests`; `AdminProductImagesApiTests`, `AdminProductImageChangesApiTests`. Най-големият е 296 реда. Само местене: същите 146 имена и тела, същият брой (unit 445, integration 787) |
+
 Задача 39d (D67, D38, D39):
 
 | №   | Какво беше | Как е платено |
