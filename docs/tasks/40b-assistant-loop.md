@@ -35,15 +35,23 @@
   - сборът на токените;
   - отказ през `CancellationToken`.
 
-**40b-2: `TestChatModel` и регистрация (`Infrastructure`)**
+**40b-2: `TestChatModel` (`Infrastructure`)**
 
 - `TestChatModel` в `Infrastructure/Assistant` е детерминиран, без мрежа и без ключ:
   - ако има позволени инструменти и още няма резултат в това съобщение, иска първия от тях с текста на купувача като вход;
   - след резултат отговаря с текст, който съдържа резултата;
-  - без инструменти връща текста на купувача.
-- `AssistantOptions` (от 40b-1) се чете от раздела `Assistant` на настройките и се проверява с `IsValid` при старт. `IChatModel` е `TestChatModel`, а `IAssistantService` е `AssistantService`. Регистрацията е като на плащането.
-- Тест, който минава цикъла през `TestChatModel` и тестовия инструмент от край до край, без мрежа.
+  - без инструменти връща текста на купувача;
+  - токените са броят на думите във входа и в изхода, за да има какво да сумира 40d.
+- `IChatModel` е `TestChatModel` в `DependencyInjection.cs` на `Infrastructure`, като `IPaymentProvider`.
+- Тестове на трите поведения на `TestChatModel`.
 - [architecture.md](../architecture.md) показва новата папка `Assistant` в `Application` и в `Infrastructure`.
+
+**40b-3: регистрация и път от край до край (`Api` и `ServiceManager`)**
+
+- `AssistantOptions` се чете от раздела `Assistant` в `ApiSetup` и се проверява с `IsValid` при старт, като `PaymentOptions`.
+- `IServiceManager.Assistant` дава `AssistantService`. `ServiceManager` го строи от `IChatModel`, `IEnumerable<IAssistantTool>` и `AssistantOptions`, както строи `PaymentService`. `Api` вижда услугата само през `IServiceManager` (CC2).
+- Тест, който минава цикъла през `IServiceManager.Assistant` от истинския host, с `TestChatModel` и тестов инструмент, без мрежа.
+- Тест, че API-то не стартира с `Assistant:MaxTurns=0`.
 
 ## Граници
 
@@ -52,12 +60,12 @@
 - Няма промяна на схемата, на `openapi.json` и на фронтенда.
 - Нови пакети: не. JSON е със `System.Text.Json`.
 - Дълг: не добавя и не маха редове в [tech-debt.md](../tech-debt.md). Ако `TestChatModel` или тестовият модел станат по-сложни от описаното, това се казва преди merge, не се записва като дълг.
-- Размер: 40b-1 е до пет файла (`IChatModel.cs`, `IAssistantTool.cs` с `AssistantCaller`, `IAssistantService.cs` с `AssistantOptions`, `AssistantService.cs`, файлът с тестовете). 40b-2 е до пет файла (`TestChatModel.cs`, `DependencyInjection.cs`, мястото, където се четат настройките, тестът, `architecture.md`). Всяка част е отделен pull request с преглед до 15 минути.
+- Размер: 40b-1 е до пет файла (`IChatModel.cs`, `IAssistantTool.cs` с `AssistantCaller`, `IAssistantService.cs` с `AssistantOptions`, `AssistantService.cs`, файлът с тестовете). 40b-2 е четири файла (`TestChatModel.cs`, `DependencyInjection.cs`, тестът, `architecture.md`). 40b-3 е четири файла (`ApiSetup.cs`, `IServiceManager.cs`, `ServiceManager.cs`, тестът). По решение на собственика трите части са един pull request (над пет файла, с одобрение), а всяка е отделен commit, за да се преглежда поотделно.
 
 ## Как се проверява
 
 - Backend (от корена): `dotnet format Storefront.slnx --verify-no-changes`, `dotnet build Storefront.slnx`, `dotnet test Storefront.slnx`. `FileSizeTests` и архитектурните тестове минават.
-- Ръчно: `docker compose up` стартира API-то, без грешка от регистрацията (в 40b-2). Адрес за ръчна проверка в чата още няма; той идва в 40c.
+- Ръчно: `docker compose up` стартира API-то, без грешка от регистрацията (в 40b-3). Адрес за ръчна проверка в чата още няма; той идва в 40c.
 
 ## Преди да пишеш код
 
