@@ -7,4 +7,7 @@ public interface ICartQueries
 {
     /// <summary>The cart of the hash, at most <c>Cart.MaxItems</c> lines. An unknown hash gives an empty cart.</summary>
     Task<CartDto> GetAsync(byte[] tokenHash, CancellationToken cancellationToken);
+
+    /// <summary>Reads what the cart needs to judge a variant (orderable, fulfilment, stock) in one query. Null when the variant does not exist.</summary>
+    Task<VariantSupply?> GetSupplyAsync(Guid variantId, CancellationToken cancellationToken);
 }
