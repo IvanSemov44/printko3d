@@ -4,10 +4,10 @@
 
 ## Контекст
 
-- Прегледът: [tech-debt-paid.md](../tech-debt-paid.md), „Преглед на дълга след задача 38“ (2026-12-16). Решено от човека на 2026-12-16: петте предложени задачи (39–43 в отчета) стават една задача с подточки. D15 и D72 (Playwright) остават за задача 33; промяната на `/new-task` не се прави.
-- Дълг: [D24, D28, D35, D37, D38, D39, D40, D42, D67, D77, D84, D88, D90](../tech-debt.md). D35 и D37 не се плащат тук (виж „Граници“).
-- Правила: [frontend.md](../handbook/frontend.md) F10; [backend.md](../handbook/backend.md) B2; решение [0017](../decisions/0017-api-structure-and-style.md), правило 4; [test-writing-rules.md](../handbook/test-writing-rules.md) TW9, TW10, TW21; [refactoring.md](../handbook/refactoring.md) R6–R9, R13; [CLAUDE.md](../../CLAUDE.md), правило 12 (тест не се отслабва).
-- Образци: `account/useAccountMutations.ts` (hook на функционалност около `useMutation`, F10); `checkout/usePayment.ts` (hook за плащането, който `TestPaymentPage` още не ползва); `FileSizeTests.cs` и `ApiStructureTests.cs` в `tests/Storefront.IntegrationTests/Architecture/` (проверка, която чете файловете на репото); задача [37](archive/37-split-admin-components.md) (делене на тестов файл по поведение, отделен commit с тип `test:`).
+- Прегледът: [tech-debt-paid.md](../../tech-debt-paid.md), „Преглед на дълга след задача 38“ (2026-12-16). Решено от човека на 2026-12-16: петте предложени задачи (39–43 в отчета) стават една задача с подточки. D15 и D72 (Playwright) остават за задача 33; промяната на `/new-task` не се прави.
+- Дълг: [D24, D28, D35, D37, D38, D39, D40, D42, D67, D77, D84, D88, D90](../../tech-debt.md). D35 и D37 не се плащат тук (виж „Граници“).
+- Правила: [frontend.md](../../handbook/frontend.md) F10; [backend.md](../../handbook/backend.md) B2; решение [0017](../../decisions/0017-api-structure-and-style.md), правило 4; [test-writing-rules.md](../../handbook/test-writing-rules.md) TW9, TW10, TW21; [refactoring.md](../../handbook/refactoring.md) R6–R9, R13; [CLAUDE.md](../../../CLAUDE.md), правило 12 (тест не се отслабва).
+- Образци: `account/useAccountMutations.ts` (hook на функционалност около `useMutation`, F10); `checkout/usePayment.ts` (hook за плащането, който `TestPaymentPage` още не ползва); `FileSizeTests.cs` и `ApiStructureTests.cs` в `tests/Storefront.IntegrationTests/Architecture/` (проверка, която чете файловете на репото); задача [37](37-split-admin-components.md) (делене на тестов файл по поведение, отделен commit с тип `test:`).
 - Състояние на 2026-12-16:
 
   | Дълг | Какво | Колко |

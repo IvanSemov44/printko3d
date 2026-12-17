@@ -4,8 +4,8 @@
 
 ## Контекст
 
-- Дълг: [D53, D54 и D61](../tech-debt.md), раздел „Следващи“. D61 (две услуги в едно действие за варианти и снимки) е добавен в прегледа след задача 39 и се плаща заедно с D54. Датата им („преди задача 24“) е минала преди шест задачи, а оттогава е добавен още един клас за четене (`OrderQueries`) без избран стил. Решено в прегледа на дълга след задача 30 (2026-12-02): първо решение, после код.
-- Правила: [backend.md](../handbook/backend.md) (B14–B17), [architecture-and-data-rules.md](../handbook/architecture-and-data-rules.md), решения [0017](../decisions/0017-api-structure-and-style.md) и [0008](../decisions/0008-code-style-reference-book.md) (книгата), [refactoring.md](../handbook/refactoring.md).
+- Дълг: [D53, D54 и D61](../../tech-debt.md), раздел „Следващи“. D61 (две услуги в едно действие за варианти и снимки) е добавен в прегледа след задача 39 и се плаща заедно с D54. Датата им („преди задача 24“) е минала преди шест задачи, а оттогава е добавен още един клас за четене (`OrderQueries`) без избран стил. Решено в прегледа на дълга след задача 30 (2026-12-02): първо решение, после код.
+- Правила: [backend.md](../../handbook/backend.md) (B14–B17), [architecture-and-data-rules.md](../../handbook/architecture-and-data-rules.md), решения [0017](../../decisions/0017-api-structure-and-style.md) и [0008](../../decisions/0008-code-style-reference-book.md) (книгата), [refactoring.md](../../handbook/refactoring.md).
 - Днес (2026-12-02), в `Storefront.Infrastructure/Repositories/`:
   - `CatalogQueries` (227 реда), `AdminProductQueries` (151), `AdminCategoryQueries` (35), `OrderQueries` (93): `Select` към DTO, без `Include`, част от мапирането след `ToListAsync`;
   - `CartQueries` (60): заявка с `join` и мапиране в паметта;
@@ -32,7 +32,7 @@
 - По един pull request на клас или на начин на мапиране (например `CartQueries` и `GetSupplyAsync` от `CartRepository`; `StoreSettingsDto` на едно място), в реда, който каже решението.
 - Всяка част е `refactor:`: интеграционните тестове на засегнатите адреси минават без промяна на очакванията, а `openapi.json` не се сменя.
 - Ако решението смени какво връща услугата след запис, това е по един контролер на част, а броят заявки преди и след е в описанието.
-- D53 и D54 минават в [tech-debt-paid.md](../tech-debt-paid.md), когато всички класове от списъка в решението са приведени.
+- D53 и D54 минават в [tech-debt-paid.md](../../tech-debt-paid.md), когато всички класове от списъка в решението са приведени.
 
 ## Граници
 
