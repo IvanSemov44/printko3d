@@ -1,4 +1,5 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   stub,
@@ -36,6 +37,7 @@ describe('product page', () => {
 
       const description = await screen.findByText(/bold/);
       expect(description.textContent).toBe('<b>bold</b> <img src=x onerror=alert(1)>');
+      // The check is that no element was made from the text, so it looks for the elements themselves.
       expect(description.querySelector('b')).toBeNull();
       expect(description.querySelector('img')).toBeNull();
     });
@@ -67,6 +69,7 @@ describe('product page', () => {
           ? Response.json({ title: 'Boom', detail: 'secret detail' }, { status: 500 })
           : Response.json(productDetailsFixture());
       });
+      const user = userEvent.setup();
       renderApp('/products/dragon');
 
       const alert = await screen.findByRole('alert');
@@ -76,7 +79,7 @@ describe('product page', () => {
       expect(screen.getByRole('banner')).toBeInTheDocument();
       expect(screen.getByRole('contentinfo')).toBeInTheDocument();
 
-      fireEvent.click(within(alert).getByRole('button', { name: 'Опитай пак' }));
+      await user.click(within(alert).getByRole('button', { name: 'Опитай пак' }));
 
       expect(await screen.findByRole('heading', { level: 1, name: 'Dragon' })).toBeInTheDocument();
     });
@@ -105,6 +108,7 @@ describe('product page', () => {
       renderApp('/products/dragon');
 
       const offer = await findOffer();
+      // <s> has no role, and the strike-through is the point of the check.
       const oldPrice = offer.querySelector('s');
       expect(plain(oldPrice?.textContent ?? null)).toBe('Стара цена: 18,00 €');
       expect(plain(offer.textContent)).toContain('12,50 €');
@@ -114,6 +118,7 @@ describe('product page', () => {
       stubProduct({ variants: [variantFixture({ price: 1250, compareAtPrice: value })] });
       renderApp('/products/dragon');
 
+      // <s> has no role (see above).
       expect((await findOffer()).querySelector('s')).toBeNull();
     });
 
@@ -243,11 +248,12 @@ describe('product page', () => {
           }),
         ],
       });
+      const user = userEvent.setup();
       renderApp('/products/dragon');
       await screen.findByRole('group', { name: 'Вариант' });
       expect(location()).toBe('/products/dragon POP');
 
-      fireEvent.click(screen.getByRole('radio', { name: /Large/ }));
+      await user.click(screen.getByRole('radio', { name: /Large/ }));
 
       const offer = await findOffer();
       await waitFor(() => {
@@ -265,20 +271,22 @@ describe('product page', () => {
           variantFixture({ id: 'v2', sku: 'B', name: 'Large', isAvailable: false, sortOrder: 2 }),
         ],
       });
+      const user = userEvent.setup();
       renderApp('/products/dragon');
 
       const soldOut = await screen.findByRole('radio', { name: 'Large (Изчерпан)' });
       expect(soldOut).toBeEnabled();
       expect(screen.getByRole('radio', { name: 'Small' })).toBeEnabled();
-      fireEvent.click(soldOut);
+      await user.click(soldOut);
       expect(soldOut).toBeChecked();
     });
 
     it('keeps other parts of the address when a variant is chosen', async () => {
       stubProduct({ variants: twoVariants });
+      const user = userEvent.setup();
       renderApp('/products/dragon?ref=mail');
 
-      fireEvent.click(await screen.findByRole('radio', { name: 'Large' }));
+      await user.click(await screen.findByRole('radio', { name: 'Large' }));
 
       await waitFor(() => {
         expect(location()).toBe('/products/dragon?ref=mail&variant=DRG-L REPLACE');

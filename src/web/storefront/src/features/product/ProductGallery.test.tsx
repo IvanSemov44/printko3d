@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { IMAGE_BASE, stubProduct, twoVariants } from '../../testing/productPage';
 import { imageFixture, renderApp, variantFixture } from '../../testing/renderApp';
@@ -53,12 +54,13 @@ describe('product page', () => {
 
     it('shows the common images and those of the selected variant, in order', async () => {
       stubProduct({ variants: twoVariants, images }, options);
+      const user = userEvent.setup();
       renderApp('/products/dragon');
       await screen.findByRole('img', { name: 'Common' });
 
       expect(thumbnails()).toEqual(['Common', 'Small only']);
 
-      fireEvent.click(screen.getByRole('radio', { name: 'Large' }));
+      await user.click(screen.getByRole('radio', { name: 'Large' }));
 
       await waitFor(() => {
         expect(thumbnails()).toEqual(['Common', 'Large only']);
@@ -111,6 +113,7 @@ describe('product page', () => {
 
     it('shows the chosen thumbnail large, marks it as pressed, and loads thumbnails lazily', async () => {
       stubProduct({ variants: twoVariants, images }, options);
+      const user = userEvent.setup();
       renderApp('/products/dragon');
       await screen.findByRole('img', { name: 'Common' });
 
@@ -120,9 +123,10 @@ describe('product page', () => {
         'true',
       );
       expect(small).toHaveAttribute('aria-pressed', 'false');
+      // The picture in a thumbnail is decorative (the button carries the name), so it has no role.
       expect(small.querySelector('img')).toHaveAttribute('loading', 'lazy');
 
-      fireEvent.click(small);
+      await user.click(small);
 
       expect(await screen.findByRole('img', { name: 'Small only' })).toHaveAttribute(
         'src',
@@ -185,12 +189,15 @@ describe('product page', () => {
       renderApp('/products/dragon');
 
       expect((await screen.findAllByTestId('image-placeholder')).length).toBeGreaterThan(0);
+      // Also a decorative <img>, which has no role, must not be there.
       expect(document.querySelector('img')).toBeNull();
     });
 
     it('swaps an image that fails to load for the placeholder', async () => {
       stubProduct({ images: [images[0]] }, options);
       renderApp('/products/dragon');
+
+      // A browser fires "error" when the file does not load; userEvent has no such action.
 
       fireEvent.error(await screen.findByRole('img', { name: 'Common' }));
 

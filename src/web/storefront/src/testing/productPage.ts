@@ -39,6 +39,7 @@ export async function findMain(): Promise<HTMLElement> {
 
 export async function findOffer(): Promise<HTMLElement> {
   await screen.findByRole('heading', { level: 1 });
+  // The offer is a polite live region without a role of its own.
   const offer = document.querySelector('[aria-live]');
   if (!(offer instanceof HTMLElement)) {
     throw new Error('No live region with the price');

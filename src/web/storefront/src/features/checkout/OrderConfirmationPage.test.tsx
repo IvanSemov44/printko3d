@@ -78,6 +78,7 @@ describe('order confirmation page', () => {
     expect(within(page).getAllByRole('listitem')).toHaveLength(2);
     expect(within(page).getByText('Dragon')).toBeInTheDocument();
     expect(within(page).getByText(/По поръчка · 7 дни/)).toBeInTheDocument();
+    // The total has no role or label of its own.
     expect(plain(page.querySelector('.checkout-total strong')?.textContent ?? '')).toContain(
       '51,00',
     );

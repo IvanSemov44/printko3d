@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   categoriesFixture,
@@ -212,13 +213,14 @@ describe('category page', () => {
     it('goes to the next page with the right request, then moves focus to the heading', async () => {
       const scrollSpy = vi.spyOn(Element.prototype, 'scrollIntoView');
       const fetchMock = stub(threePages);
+      const user = userEvent.setup();
       renderApp('/categories/puzzles');
 
       await screen.findByText('Item on page 1');
       const nav = screen.getByRole('navigation', { name: 'Страниране' });
       const next = within(nav).getByRole('link', { name: 'Следваща' });
       expect(next).toHaveAttribute('href', '/categories/puzzles?page=2');
-      fireEvent.click(next);
+      await user.click(next);
 
       expect(await screen.findByText('Item on page 2')).toBeInTheDocument();
       const query = productRequests(fetchMock).at(-1);
@@ -241,10 +243,11 @@ describe('category page', () => {
         }
         return threePages(url);
       });
+      const user = userEvent.setup();
       renderApp('/categories/puzzles');
 
       await screen.findByText('Item on page 1');
-      fireEvent.click(screen.getByRole('link', { name: 'Следваща' }));
+      await user.click(screen.getByRole('link', { name: 'Следваща' }));
 
       expect(screen.getByText('Item on page 1')).toBeInTheDocument();
       await waitFor(() => {
@@ -259,12 +262,13 @@ describe('category page', () => {
 
     it('has no link for Previous on the first page and none for Next on the last', async () => {
       stub(threePages);
+      const user = userEvent.setup();
       renderApp('/categories/puzzles');
 
       await screen.findByText('Item on page 1');
       expect(screen.queryByRole('link', { name: 'Предишна' })).not.toBeInTheDocument();
       expect(screen.getByText('Предишна')).toHaveAttribute('aria-disabled', 'true');
-      fireEvent.click(screen.getByRole('link', { name: 'Страница 3' }));
+      await user.click(screen.getByRole('link', { name: 'Страница 3' }));
 
       await screen.findByText('Item on page 3');
       expect(screen.queryByRole('link', { name: 'Следваща' })).not.toBeInTheDocument();
@@ -334,6 +338,7 @@ describe('category page', () => {
           ? Response.json({ code: 'validation.failed', detail: 'secret' }, { status: 400 })
           : Response.json(pageFixture([productFixture()])),
       );
+      const user = userEvent.setup();
       renderApp('/categories/puzzles');
 
       const alert = await screen.findByRole('alert');
@@ -345,7 +350,7 @@ describe('category page', () => {
       expect(screen.getByRole('contentinfo')).toBeInTheDocument();
 
       failing = false;
-      fireEvent.click(screen.getByRole('button', { name: 'Опитай пак' }));
+      await user.click(screen.getByRole('button', { name: 'Опитай пак' }));
 
       expect(await screen.findByRole('link', { name: /Dragon/ })).toBeInTheDocument();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -423,6 +428,8 @@ describe('category page', () => {
       renderApp('/categories/puzzles');
       const list = await findProductList();
 
+      // A browser fires "error" when the file does not load; userEvent has no such action.
+
       fireEvent.error(await within(list).findByRole('img', { name: 'Дракон отпред' }));
 
       await waitFor(() => {
@@ -444,6 +451,7 @@ describe('category page', () => {
       expect(links[0]).toHaveAttribute('href', '/products/dragon');
       expect(links[0]).toHaveAccessibleName(expect.stringContaining('Dragon'));
       expect(links[0]).not.toHaveAttribute('tabindex');
+      // An <a> without href has no role, so the check for a link inside the card looks for the element.
       expect(links[0]?.querySelector('a')).toBeNull();
     });
   });
