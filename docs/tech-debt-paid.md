@@ -2,6 +2,14 @@
 
 Архив на платения дълг от [tech-debt.md](tech-debt.md), най-новото отгоре. Тук редове не се променят; нов платен ред се добавя най-отгоре, с номера на задачата.
 
+Задача 39d (D67, D38, D39):
+
+| №   | Какво беше | Как е платено |
+| --- | --- | --- |
+| D67 | `IProductService` и `ProductService` имаха 17 публични метода (B2 иска най-много 12): 10 от тях само предаваха извикването на `ProductVariantService` и `ProductImageService` | `IProductVariantService` (4 метода) и `IProductImageService` (6) са в `IServiceManager` като `ProductVariants` и `ProductImages`. Извикванията в контролерите, семето и тестовете са пренасочени в отделен commit, после методите са махнати от `IProductService` (7 публични метода), а `ProductService` вече няма `IImageStorage`. `openapi.json` е същият |
+| D38 | Кодовете `product.not_found` и `store_settings.not_found` бяха написани на по две места с различни съобщения (CC8) | Нов `CatalogNotFound` (`Product`, `ProductBySlug`, `StoreSettings`) ги прави на едно място; ползват го `TrackedProducts`, `ProductService`, `CatalogReadService` и `StoreSettingsService` |
+| D39 | `EnsureCategoryExistsAsync` четеше цялата категория, за да провери само дали я има (CC20) | `ICategoryRepository.ExistsAsync` с `AnyAsync`. Нов тест в `CatalogServiceTests` (продукт в липсваща категория се отказва с `product.category_not_found` и не се записва), написан преди промяната и видян да пада, когато проверката винаги намира категорията |
+
 Задача 39c (D77):
 
 | №   | Какво беше | Как е платено |
