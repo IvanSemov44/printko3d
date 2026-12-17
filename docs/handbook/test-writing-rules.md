@@ -351,7 +351,7 @@ Assert.Equal(slug, Assert.Single(_repositories.Categories).Slug);
 
 **Правило:** Границата и начинът на делене са в [testing.md](testing.md) („Голям тестов файл“) и важат и за C# тестове, не само за `.tsx`: делене по поведение, помощниците в споделен файл, тест, копиран във втори файл, е знак, че липсва помощник. В C# тестове делението е на клас `<Област><Тема>Tests` в отделни файлове; общите помощници са в `internal static class` до тях (`CatalogData`).
 
-**Образец:** `CatalogConstraintTests` + `CatalogData` (общ помощник); `ProductManagementTestBase` с класове по поведение (`ProductCreationTests`, `ProductVariantTests`…), когато помощниците държат състояние. **Днес:** Да за C# (D40 платен в задача 39e). Frontend: D24.
+**Образец:** `CatalogConstraintTests` + `CatalogData` (общ помощник); `ProductManagementTestBase` с класове по поведение (`ProductCreationTests`, `ProductVariantTests`…), когато помощниците държат състояние. **Днес:** Да за C# (D40 платен в задача 39e). Frontend: Да (D24 платен в задача 39f-3).
 
 ## Връзки с другите правила
 
