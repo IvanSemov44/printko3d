@@ -1,3 +1,4 @@
+using Storefront.Application.Catalog.Queries;
 using Storefront.Application.Contracts;
 using Storefront.Application.Exceptions;
 using Storefront.Domain.Catalog;
@@ -40,7 +41,8 @@ internal sealed class ProductImageService(IRepositoryManager repositories, IImag
         return image.Id;
     }
 
-    public async Task<Guid> UploadImageAsync(Guid productId, NewImageUpload input, CancellationToken cancellationToken)
+    public async Task<ProductAdminDto> UploadImageAsync(
+        Guid productId, NewImageUpload input, CancellationToken cancellationToken)
     {
         var product = await TrackedProducts.GetAsync(repositories, productId, cancellationToken);
         var altText = input.AltText.Trim();
@@ -81,10 +83,11 @@ internal sealed class ProductImageService(IRepositoryManager repositories, IImag
             throw;
         }
 
-        return image.Id;
+        return await AdminProductReads.GetAsync(repositories, productId, cancellationToken);
     }
 
-    public async Task UpdateImageAsync(Guid productId, Guid imageId, UpdateImage input, CancellationToken cancellationToken)
+    public async Task<ProductAdminDto> UpdateImageAsync(
+        Guid productId, Guid imageId, UpdateImage input, CancellationToken cancellationToken)
     {
         var product = await TrackedProducts.GetAsync(repositories, productId, cancellationToken);
         var image = FindImage(product, imageId);
@@ -94,15 +97,17 @@ internal sealed class ProductImageService(IRepositoryManager repositories, IImag
         image.AltText = altText;
         image.VariantId = input.VariantId;
         await repositories.SaveAsync(cancellationToken);
+        return await AdminProductReads.GetAsync(repositories, productId, cancellationToken);
     }
 
-    public async Task SetPrimaryImageAsync(Guid productId, Guid imageId, CancellationToken cancellationToken)
+    public async Task<ProductAdminDto> SetPrimaryImageAsync(
+        Guid productId, Guid imageId, CancellationToken cancellationToken)
     {
         var product = await TrackedProducts.GetAsync(repositories, productId, cancellationToken);
         var image = FindImage(product, imageId);
         if (image.IsPrimary)
         {
-            return;
+            return await AdminProductReads.GetAsync(repositories, productId, cancellationToken);
         }
 
         // Two saves: the database allows one primary image per product at any moment, so the old one is cleared first.
@@ -114,9 +119,10 @@ internal sealed class ProductImageService(IRepositoryManager repositories, IImag
         await repositories.SaveAsync(cancellationToken);
         image.IsPrimary = true;
         await repositories.SaveAsync(cancellationToken);
+        return await AdminProductReads.GetAsync(repositories, productId, cancellationToken);
     }
 
-    public async Task MoveImageAsync(
+    public async Task<ProductAdminDto> MoveImageAsync(
         Guid productId,
         Guid imageId,
         MoveDirection direction,
@@ -135,6 +141,7 @@ internal sealed class ProductImageService(IRepositoryManager repositories, IImag
 
         Renumber(ordered);
         await repositories.SaveAsync(cancellationToken);
+        return await AdminProductReads.GetAsync(repositories, productId, cancellationToken);
     }
 
     public async Task DeleteImageAsync(Guid productId, Guid imageId, CancellationToken cancellationToken)

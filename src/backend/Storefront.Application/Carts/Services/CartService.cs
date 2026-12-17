@@ -23,7 +23,7 @@ internal sealed class CartService(IRepositoryManager repositories) : ICartServic
         TooMany(quantity);
 
         // The same answer for a variant that does not exist and one that cannot be ordered: nothing is revealed.
-        var supply = await repositories.Cart.GetSupplyAsync(variantId, cancellationToken);
+        var supply = await repositories.CartQueries.GetSupplyAsync(variantId, cancellationToken);
         if (supply is not { IsOrderable: true })
         {
             throw new NotFoundException("The variant does not exist.", "variant.not_found");
@@ -76,7 +76,7 @@ internal sealed class CartService(IRepositoryManager repositories) : ICartServic
         // Fewer units are always allowed, also when the stock has since fallen below the line.
         if (quantity > line.Quantity)
         {
-            RequireInStock(await repositories.Cart.GetSupplyAsync(variantId, cancellationToken), quantity);
+            RequireInStock(await repositories.CartQueries.GetSupplyAsync(variantId, cancellationToken), quantity);
         }
 
         line.Quantity = quantity;

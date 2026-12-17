@@ -24,6 +24,21 @@ public sealed class ProductImageUploadTests : ProductImageManagementTestBase
         Assert.Equal(Jpeg(), _storage.Files[image.StorageKey].Content);
     }
 
+    [Fact]
+    public async Task Upload_ReturnsTheProduct_WithTheNewImageLast()
+    {
+        var productId = await CreateProductAsync();
+        var first = await UploadAsync(productId);
+
+        var product = await _services.ProductImages.UploadImageAsync(
+            productId, new NewImageUpload(new MemoryStream(Jpeg()), "Second", null), default);
+
+        Assert.Equal(productId, product.Id);
+        Assert.Equal(first, product.Images[0].Id);
+        Assert.Equal("Second", product.Images[^1].AltText);
+        Assert.Equal(2, product.Images.Count);
+    }
+
     [Theory]
     [InlineData("jpeg", "jpg", "image/jpeg")]
     [InlineData("png", "png", "image/png")]

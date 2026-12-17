@@ -9,6 +9,17 @@ public sealed class ProductCreationTests : ProductManagementTestBase
 {
     // --- Creating a product ---
 
+    [Fact]
+    public async Task Create_ReturnsTheSavedProduct()
+    {
+        var created = await _services.Product.CreateAsync(await NewProductAsync(), default);
+
+        var saved = Assert.Single(_repositories.Products);
+        Assert.Equal(saved.Id, created.Id);
+        Assert.Equal("dragon", created.Slug);
+        Assert.Equal(ProductStatus.Draft, created.Status);
+    }
+
     [Theory]
     [InlineData("")]
     [InlineData("   ")]

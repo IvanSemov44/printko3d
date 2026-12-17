@@ -15,9 +15,6 @@ public interface ICartRepository
     /// <summary>Marks the cart for deletion at the next save; its lines go with it.</summary>
     void Remove(Cart cart);
 
-    /// <summary>Reads what the cart needs to judge a variant (orderable, fulfilment, stock) in one query. Null when the variant does not exist.</summary>
-    Task<VariantSupply?> GetSupplyAsync(Guid variantId, CancellationToken cancellationToken);
-
     /// <summary>Marks the line as new for the next save.</summary>
     void AddItem(CartItem item);
 

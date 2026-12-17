@@ -50,9 +50,10 @@ public sealed class ProductVariantActivationTests : ProductManagementTestBase
         var id = await CreateProductAsync();
         await _services.ProductVariants.AddVariantAsync(id, Variant("A", isActive: false), default);
 
-        await _services.ProductVariants.SetVariantActiveAsync(id, VariantOf(id, "A").Id, true, default);
+        var product = await _services.ProductVariants.SetVariantActiveAsync(id, VariantOf(id, "A").Id, true, default);
 
         Assert.True(VariantOf(id, "A").IsActive);
+        Assert.True(Assert.Single(product.Variants).IsActive);
     }
 
     [Fact]
@@ -93,9 +94,10 @@ public sealed class ProductVariantActivationTests : ProductManagementTestBase
             await _services.ProductVariants.AddVariantAsync(id, Variant(sku, sortOrder: index), default);
         }
 
-        await _services.ProductVariants.MoveVariantAsync(id, VariantOf(id, "C").Id, MoveDirection.Up, default);
+        var product = await _services.ProductVariants.MoveVariantAsync(id, VariantOf(id, "C").Id, MoveDirection.Up, default);
 
         Assert.Equal(["A", "C", "B"], SkuOrder(Stored(id)));
+        Assert.Equal(["A", "C", "B"], product.Variants.Select(v => v.Sku));
     }
 
     [Fact]

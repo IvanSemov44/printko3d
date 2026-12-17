@@ -18,11 +18,13 @@ public sealed class ProductImageChangeTests : ProductImageManagementTestBase
         var imageId = await UploadAsync(productId);
         var variantId = Product.Variants.Single().Id;
 
-        await _services.ProductImages.UpdateImageAsync(productId, imageId, new UpdateImage(" New alt ", variantId), default);
+        var product = await _services.ProductImages.UpdateImageAsync(
+            productId, imageId, new UpdateImage(" New alt ", variantId), default);
 
         var image = Product.Images.Single();
         Assert.Equal("New alt", image.AltText);
         Assert.Equal(variantId, image.VariantId);
+        Assert.Equal("New alt", Assert.Single(product.Images).AltText);
     }
 
     [Fact]
@@ -74,10 +76,11 @@ public sealed class ProductImageChangeTests : ProductImageManagementTestBase
         var first = await UploadAsync(productId);
         var second = await UploadAsync(productId);
 
-        await _services.ProductImages.SetPrimaryImageAsync(productId, second, default);
+        var product = await _services.ProductImages.SetPrimaryImageAsync(productId, second, default);
 
         var primary = Assert.Single(Product.Images, i => i.IsPrimary);
         Assert.Equal(second, primary.Id);
+        Assert.Equal(second, Assert.Single(product.Images, i => i.IsPrimary).Id);
         Assert.False(Product.Images.Single(i => i.Id == first).IsPrimary);
     }
 
@@ -89,10 +92,11 @@ public sealed class ProductImageChangeTests : ProductImageManagementTestBase
         await UploadAsync(productId);
         var savesBefore = _repositories.SaveCount;
 
-        await _services.ProductImages.SetPrimaryImageAsync(productId, first, default);
+        var product = await _services.ProductImages.SetPrimaryImageAsync(productId, first, default);
 
         Assert.Equal(first, Assert.Single(Product.Images, i => i.IsPrimary).Id);
         Assert.Equal(savesBefore, _repositories.SaveCount);
+        Assert.Equal(first, Assert.Single(product.Images, i => i.IsPrimary).Id);
     }
 
     [Fact]
@@ -115,9 +119,10 @@ public sealed class ProductImageChangeTests : ProductImageManagementTestBase
         var b = await UploadAsync(productId);
         var c = await UploadAsync(productId);
 
-        await _services.ProductImages.MoveImageAsync(productId, c, MoveDirection.Up, default);
+        var product = await _services.ProductImages.MoveImageAsync(productId, c, MoveDirection.Up, default);
 
         AssertOrder(Product, a, c, b);
+        Assert.Equal([a, c, b], product.Images.Select(i => i.Id));
         Assert.Equal([0, 1, 2], Product.Images.Select(i => i.SortOrder).Order());
     }
 

@@ -80,6 +80,7 @@ internal sealed class CatalogQueries(StorefrontDbContext context) : ICatalogQuer
         var skip = (query.Page - 1) * query.PageSize;
         var page = await ordered.Skip(skip).Take(query.PageSize).ToListAsync(cancellationToken);
 
+        // Mapped after the read: availability is a domain rule (ProductAvailability), not SQL (decision 0041).
         var items = page
             .Select(r => new ProductListItemDto(
                 r.Id,
@@ -141,6 +142,7 @@ internal sealed class CatalogQueries(StorefrontDbContext context) : ICatalogQuer
             return null;
         }
 
+        // Mapped after the read: availability is a domain rule (ProductAvailability), not SQL (decision 0041).
         var variants = row.Variants
             .Select(v => new ProductVariantDto(
                 v.Id,
@@ -184,9 +186,26 @@ internal sealed class CatalogQueries(StorefrontDbContext context) : ICatalogQuer
                 s.IsDemo))
             .FirstOrDefaultAsync(cancellationToken);
 
+    public Task<StoreSettingsAdminDto?> GetAdminStoreSettingsAsync(CancellationToken cancellationToken) =>
+        context.StoreSettings
+            .AsNoTracking()
+            .Where(s => s.Id == StoreSettings.SingletonId)
+            .Select(s => new StoreSettingsAdminDto(
+                s.StoreName,
+                s.DefaultCurrency,
+                s.DefaultLocale,
+                s.ContactEmail,
+                s.ContactPhone,
+                s.LogoKey,
+                s.PrimaryColor,
+                s.IsDemo,
+                s.Version))
+            .FirstOrDefaultAsync(cancellationToken);
+
     public async Task<IReadOnlyList<SitemapEntryDto>> GetSitemapEntriesAsync(int limit, CancellationToken cancellationToken)
     {
-        // Slugs are plain, but a path is built for an address, so each part is escaped.
+        // Slugs are plain, but a path is built for an address, so each part is escaped. The escaping has no SQL form,
+        // so the paths are built after the read (decision 0041).
         var categories = await VisibleCategories()
             .OrderBy(c => c.Slug)
             .Take(limit)

@@ -35,52 +35,35 @@ internal sealed class AdminProductQueries(StorefrontDbContext context)
 
         var totalCount = await products.CountAsync(cancellationToken);
 
-        var rows = await products
+        var items = await products
             .OrderBy(p => p.Name)
             .ThenBy(p => p.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(p => new
-            {
+            .Select(p => new ProductAdminListItemDto(
                 p.Id,
                 p.Name,
                 p.Slug,
                 p.CategoryId,
-                CategoryName = context.Categories.Where(c => c.Id == p.CategoryId).Select(c => c.Name).First(),
+                context.Categories.Where(c => c.Id == p.CategoryId).Select(c => c.Name).First(),
                 p.Status,
                 p.FulfilmentType,
-                VariantCount = p.Variants.Count,
-                MinPrice = p.Variants.Where(v => v.IsActive).Min(v => (long?)v.Price),
-                TotalStock = p.Variants.Where(v => v.IsActive).Sum(v => v.StockQuantity),
-                p.Version,
-            })
+                p.Variants.Count,
+                p.Variants.Where(v => v.IsActive).Min(v => (long?)v.Price),
+                p.FulfilmentType == FulfilmentType.InStock
+                    ? p.Variants.Where(v => v.IsActive).Sum(v => v.StockQuantity)
+                    : null,
+                p.Version))
             .ToListAsync(cancellationToken);
-
-        var items = rows
-            .Select(r => new ProductAdminListItemDto(
-                r.Id,
-                r.Name,
-                r.Slug,
-                r.CategoryId,
-                r.CategoryName,
-                r.Status,
-                r.FulfilmentType,
-                r.VariantCount,
-                r.MinPrice,
-                r.FulfilmentType == FulfilmentType.InStock ? r.TotalStock : null,
-                r.Version))
-            .ToList();
 
         return new PagedResult<ProductAdminListItemDto>(items, query.Page, query.PageSize, totalCount);
     }
 
-    public async Task<ProductAdminDto?> GetAdminProductAsync(Guid id, CancellationToken cancellationToken)
-    {
-        var row = await context.Products
+    public Task<ProductAdminDto?> GetAdminProductAsync(Guid id, CancellationToken cancellationToken) =>
+        context.Products
             .AsNoTracking()
             .Where(p => p.Id == id)
-            .Select(p => new
-            {
+            .Select(p => new ProductAdminDto(
                 p.Id,
                 p.CategoryId,
                 p.Name,
@@ -93,47 +76,9 @@ internal sealed class AdminProductQueries(StorefrontDbContext context)
                 p.SeoTitle,
                 p.SeoDescription,
                 p.Version,
-                Variants = p.Variants
+                p.Variants
                     .OrderBy(v => v.SortOrder)
                     .ThenBy(v => v.Id)
-                    .Select(v => new
-                    {
-                        v.Id,
-                        v.Sku,
-                        v.Name,
-                        v.Price,
-                        v.CompareAtPrice,
-                        v.StockQuantity,
-                        v.WeightGrams,
-                        v.Attributes,
-                        v.IsActive,
-                        v.SortOrder,
-                    })
-                    .ToList(),
-                Images = p.Images
-                    .OrderBy(i => i.SortOrder)
-                    .ThenBy(i => i.Id)
-                    .Select(i => new ProductImageDto(i.Id, i.VariantId, i.StorageKey, i.AltText, i.SortOrder, i.IsPrimary))
-                    .ToList(),
-            })
-            .SingleOrDefaultAsync(cancellationToken);
-
-        return row is null
-            ? null
-            : new ProductAdminDto(
-                row.Id,
-                row.CategoryId,
-                row.Name,
-                row.Slug,
-                row.ShortDescription,
-                row.Description,
-                row.FulfilmentType,
-                row.LeadTimeDays,
-                row.Status,
-                row.SeoTitle,
-                row.SeoDescription,
-                row.Version,
-                row.Variants
                     .Select(v => new VariantAdminDto(
                         v.Id,
                         v.Sku,
@@ -146,6 +91,10 @@ internal sealed class AdminProductQueries(StorefrontDbContext context)
                         v.IsActive,
                         v.SortOrder))
                     .ToList(),
-                row.Images);
-    }
+                p.Images
+                    .OrderBy(i => i.SortOrder)
+                    .ThenBy(i => i.Id)
+                    .Select(i => new ProductImageDto(i.Id, i.VariantId, i.StorageKey, i.AltText, i.SortOrder, i.IsPrimary))
+                    .ToList()))
+            .SingleOrDefaultAsync(cancellationToken);
 }

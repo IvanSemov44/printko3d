@@ -24,6 +24,9 @@ public interface ICatalogQueries
 
     Task<StoreSettingsDto?> GetStoreSettingsAsync(CancellationToken cancellationToken);
 
+    /// <summary>Admin side: the settings with the row version the form must send back.</summary>
+    Task<StoreSettingsAdminDto?> GetAdminStoreSettingsAsync(CancellationToken cancellationToken);
+
     /// <summary>Addresses for the sitemap: the categories the shop shows, then the visible products. At most <paramref name="limit"/>.</summary>
     Task<IReadOnlyList<SitemapEntryDto>> GetSitemapEntriesAsync(int limit, CancellationToken cancellationToken);
 }

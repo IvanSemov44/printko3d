@@ -35,17 +35,21 @@ public abstract class ProductImageManagementTestBase
     private protected async Task<Guid> CreateProductAsync(string slug = "dragon", string sku = "SKU-1")
     {
         var categoryId = _repositories.Categories.FirstOrDefault()?.Id
-            ?? await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default);
-        var productId = await _services.Product.CreateAsync(
+            ?? (await _services.Category.CreateAsync(new NewCategory("Figures", "figures"), default)).Id;
+        var productId = (await _services.Product.CreateAsync(
             new NewProduct(categoryId, "Dragon", slug, "Short", "Long", FulfilmentType.InStock),
-            default);
+            default)).Id;
         await _services.ProductVariants.AddVariantAsync(productId, new NewVariant(sku, "Blue", 100, 10, StockQuantity: 5), default);
         return productId;
     }
 
-    private protected Task<Guid> UploadAsync(Guid productId, byte[]? content = null, string alt = "A dragon", Guid? variantId = null) =>
-        _services.ProductImages.UploadImageAsync(
+    // An upload goes last in order (the highest sortOrder plus one), so the new image is the last one of the answer.
+    private protected async Task<Guid> UploadAsync(Guid productId, byte[]? content = null, string alt = "A dragon", Guid? variantId = null)
+    {
+        var product = await _services.ProductImages.UploadImageAsync(
             productId, new NewImageUpload(new MemoryStream(content ?? Jpeg()), alt, variantId), default);
+        return product.Images[^1].Id;
+    }
 
     private protected static void AssertOrder(Product product, params Guid[] expected) =>
         Assert.Equal(expected, product.Images.OrderBy(i => i.SortOrder).Select(i => i.Id).ToArray());

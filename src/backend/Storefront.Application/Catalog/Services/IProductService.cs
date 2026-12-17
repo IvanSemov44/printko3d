@@ -5,12 +5,17 @@ namespace Storefront.Application.Catalog;
 
 public interface IProductService
 {
-    Task<Guid> CreateAsync(NewProduct product, CancellationToken cancellationToken);
+    /// <summary>Returns the new product as GetAsync reads it.</summary>
+    Task<ProductAdminDto> CreateAsync(NewProduct product, CancellationToken cancellationToken);
 
-    Task UpdateAsync(Guid productId, UpdateProduct input, CancellationToken cancellationToken);
+    /// <summary>Returns the product with its new version.</summary>
+    Task<ProductAdminDto> UpdateAsync(Guid productId, UpdateProduct input, CancellationToken cancellationToken);
 
-    /// <summary>Publishing needs an active variant. Archiving and going back to draft hide the product from the shop.</summary>
-    Task SetStatusAsync(Guid productId, ProductStatus status, uint version, CancellationToken cancellationToken);
+    /// <summary>
+    /// Publishing needs an active variant. Archiving and going back to draft hide the product from the shop. Returns the
+    /// product with its new version.
+    /// </summary>
+    Task<ProductAdminDto> SetStatusAsync(Guid productId, ProductStatus status, uint version, CancellationToken cancellationToken);
 
     Task PublishAsync(Guid productId, CancellationToken cancellationToken);
 

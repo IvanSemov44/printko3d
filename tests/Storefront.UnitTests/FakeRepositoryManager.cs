@@ -41,7 +41,7 @@ internal sealed class FakeRepositoryManager : IRepositoryManager
 
     public int CartDeleteCalls => _cart.DeleteCalls;
 
-    public ICatalogQueries Catalog => throw new NotSupportedException("Read queries are covered by the integration tests.");
+    public ICatalogQueries Catalog => new FakeCatalogQueries(_category.Items, _product.Items, _storeSettings.Items);
 
     public List<StoreSettings> Settings => _storeSettings.Items;
 
@@ -194,11 +194,6 @@ internal sealed class FakeRepositoryManager : IRepositoryManager
         // A variant in StockLimits is in stock with that many units; any other orderable variant is made to order.
         public Dictionary<Guid, int> StockLimits { get; } = [];
 
-        public Task<VariantSupply?> GetSupplyAsync(Guid variantId, CancellationToken cancellationToken) =>
-            Task.FromResult<VariantSupply?>(StockLimits.TryGetValue(variantId, out var stock)
-                ? new VariantSupply(OrderableVariants.Contains(variantId), FulfilmentType.InStock, stock)
-                : new VariantSupply(OrderableVariants.Contains(variantId), FulfilmentType.MadeToOrder, null));
-
         // The service also adds the line to the cart, like the change tracker does with the real database.
         public void AddItem(CartItem item)
         {
@@ -238,6 +233,12 @@ internal sealed class FakeRepositoryManager : IRepositoryManager
                 CartLineState.Available, FulfilmentType.InStock, null, null)).ToList();
             return Task.FromResult(CartDto.From(lines));
         }
+
+        // A variant in StockLimits is in stock with that many units; any other orderable variant is made to order.
+        public Task<VariantSupply?> GetSupplyAsync(Guid variantId, CancellationToken cancellationToken) =>
+            Task.FromResult<VariantSupply?>(carts.StockLimits.TryGetValue(variantId, out var stock)
+                ? new VariantSupply(carts.OrderableVariants.Contains(variantId), FulfilmentType.InStock, stock)
+                : new VariantSupply(carts.OrderableVariants.Contains(variantId), FulfilmentType.MadeToOrder, null));
     }
 
     private sealed class FakeProductRepository : IProductRepository

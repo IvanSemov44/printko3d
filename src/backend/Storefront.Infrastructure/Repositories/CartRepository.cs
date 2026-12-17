@@ -2,7 +2,6 @@ using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Storefront.Application.Contracts;
 using Storefront.Domain.Carts;
-using Storefront.Domain.Catalog;
 using Storefront.Infrastructure.Persistence;
 
 namespace Storefront.Infrastructure.Repositories;
@@ -21,17 +20,6 @@ internal sealed class CartRepository(StorefrontDbContext context)
             .SingleOrDefaultAsync(c => c.CustomerId == customerId, cancellationToken);
 
     public void Remove(Cart cart) => Context.Carts.Remove(cart);
-
-    public Task<VariantSupply?> GetSupplyAsync(Guid variantId, CancellationToken cancellationToken) =>
-        Context.ProductVariants.AsNoTracking()
-            .Where(v => v.Id == variantId)
-            .Join(
-                Context.Products,
-                v => v.ProductId,
-                p => p.Id,
-                (v, p) => new VariantSupply(
-                    v.IsActive && p.Status == ProductStatus.Published, p.FulfilmentType, v.StockQuantity))
-            .SingleOrDefaultAsync(cancellationToken);
 
     public void AddItem(CartItem item) => Context.Set<CartItem>().Add(item);
 

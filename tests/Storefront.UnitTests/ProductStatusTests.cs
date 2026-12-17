@@ -40,9 +40,11 @@ public sealed class ProductStatusTests : ProductManagementTestBase
         await _services.ProductVariants.AddVariantAsync(id, Variant("A", isActive: false), default);
         await _services.ProductVariants.AddVariantAsync(id, Variant("B"), default);
 
-        await _services.Product.SetStatusAsync(id, ProductStatus.Published, Stored(id).Version, default);
+        var published = await _services.Product.SetStatusAsync(id, ProductStatus.Published, Stored(id).Version, default);
 
         Assert.Equal(ProductStatus.Published, Stored(id).Status);
+        Assert.Equal(ProductStatus.Published, published.Status);
+        Assert.Equal(2, published.Variants.Count);
     }
 
     [Fact]

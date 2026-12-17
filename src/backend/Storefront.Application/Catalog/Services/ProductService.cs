@@ -10,7 +10,7 @@ namespace Storefront.Application.Catalog;
 internal sealed class ProductService(IRepositoryManager repositories) : IProductService
 {
 
-    public async Task<Guid> CreateAsync(NewProduct input, CancellationToken cancellationToken)
+    public async Task<ProductAdminDto> CreateAsync(NewProduct input, CancellationToken cancellationToken)
     {
         var leadTimeDays = ProductRules.Validate(
             input.Name,
@@ -37,10 +37,11 @@ internal sealed class ProductService(IRepositoryManager repositories) : IProduct
         };
         repositories.Product.Create(product);
         await repositories.SaveAsync(cancellationToken);
-        return product.Id;
+        return await GetAsync(product.Id, cancellationToken);
     }
 
-    public async Task UpdateAsync(Guid productId, UpdateProduct input, CancellationToken cancellationToken)
+    public async Task<ProductAdminDto> UpdateAsync(
+        Guid productId, UpdateProduct input, CancellationToken cancellationToken)
     {
         var leadTimeDays = ProductRules.Validate(
             input.Name,
@@ -84,14 +85,17 @@ internal sealed class ProductService(IRepositoryManager repositories) : IProduct
         }
 
         await repositories.SaveAsync(cancellationToken);
+        return await GetAsync(productId, cancellationToken);
     }
 
-    public async Task SetStatusAsync(Guid productId, ProductStatus status, uint version, CancellationToken cancellationToken)
+    public async Task<ProductAdminDto> SetStatusAsync(
+        Guid productId, ProductStatus status, uint version, CancellationToken cancellationToken)
     {
         var product = await GetTrackedProductAsync(productId, cancellationToken);
         repositories.Product.ExpectVersion(product, version);
         ApplyStatus(product, status);
         await repositories.SaveAsync(cancellationToken);
+        return await GetAsync(productId, cancellationToken);
     }
 
     public Task PublishAsync(Guid productId, CancellationToken cancellationToken) =>
@@ -105,9 +109,8 @@ internal sealed class ProductService(IRepositoryManager repositories) : IProduct
         CancellationToken cancellationToken) =>
         repositories.Catalog.GetAdminProductsAsync(query, cancellationToken);
 
-    public async Task<ProductAdminDto> GetAsync(Guid productId, CancellationToken cancellationToken) =>
-        await repositories.Catalog.GetAdminProductAsync(productId, cancellationToken)
-            ?? throw CatalogNotFound.Product(productId);
+    public Task<ProductAdminDto> GetAsync(Guid productId, CancellationToken cancellationToken) =>
+        AdminProductReads.GetAsync(repositories, productId, cancellationToken);
 
     private Task<Product> GetTrackedProductAsync(Guid productId, CancellationToken cancellationToken) =>
         TrackedProducts.GetAsync(repositories, productId, cancellationToken);

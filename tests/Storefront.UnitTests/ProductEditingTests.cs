@@ -15,10 +15,13 @@ public sealed class ProductEditingTests : ProductManagementTestBase
         var id = await CreateProductAsync();
         var product = Stored(id);
 
-        await _services.Product.UpdateAsync(id, Edit(product, name: "Big dragon", slug: "big-dragon"), default);
+        var updated = await _services.Product.UpdateAsync(
+            id, Edit(product, name: "Big dragon", slug: "big-dragon"), default);
 
         Assert.Equal("Big dragon", product.Name);
         Assert.Equal("big-dragon", product.Slug);
+        Assert.Equal("Big dragon", updated.Name);
+        Assert.Equal("big-dragon", updated.Slug);
     }
 
     [Fact]

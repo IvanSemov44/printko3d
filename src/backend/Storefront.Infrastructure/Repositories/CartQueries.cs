@@ -3,6 +3,7 @@ using Storefront.Application.Carts.Queries;
 using Storefront.Application.Catalog.Queries;
 using Storefront.Application.Contracts;
 using Storefront.Domain.Carts;
+using Storefront.Domain.Catalog;
 using Storefront.Infrastructure.Persistence;
 
 namespace Storefront.Infrastructure.Repositories;
@@ -57,4 +58,16 @@ internal sealed class CartQueries(StorefrontDbContext context) : ICartQueries
             r.WeightGrams)).ToList();
         return CartDto.From(lines);
     }
+
+    // A join, because a variant has no navigation to its product (decision 0041).
+    public Task<VariantSupply?> GetSupplyAsync(Guid variantId, CancellationToken cancellationToken) =>
+        context.ProductVariants.AsNoTracking()
+            .Where(v => v.Id == variantId)
+            .Join(
+                context.Products,
+                v => v.ProductId,
+                p => p.Id,
+                (v, p) => new VariantSupply(
+                    v.IsActive && p.Status == ProductStatus.Published, p.FulfilmentType, v.StockQuantity))
+            .SingleOrDefaultAsync(cancellationToken);
 }

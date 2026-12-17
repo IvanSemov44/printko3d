@@ -36,28 +36,21 @@ internal sealed class OrderQueries(StorefrontDbContext context) : IOrderQueries
 
         var totalCount = await orders.CountAsync(cancellationToken);
 
-        var rows = await orders
+        var items = await orders
             .OrderByDescending(o => o.CreatedAt)
             .ThenByDescending(o => o.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(o => new
-            {
+            .Select(o => new OrderAdminListItemDto(
                 o.Number,
-                o.Status,
+                o.Status.ToString(),
                 o.Currency,
                 o.TotalAmount,
                 o.CustomerName,
                 o.Email,
-                ItemCount = o.Items.Count,
-                o.CreatedAt,
-            })
+                o.Items.Count,
+                o.CreatedAt))
             .ToListAsync(cancellationToken);
-
-        var items = rows
-            .Select(o => new OrderAdminListItemDto(
-                o.Number, o.Status.ToString(), o.Currency, o.TotalAmount, o.CustomerName, o.Email, o.ItemCount, o.CreatedAt))
-            .ToList();
 
         return new PagedResult<OrderAdminListItemDto>(items, query.Page, query.PageSize, totalCount);
     }
@@ -70,17 +63,14 @@ internal sealed class OrderQueries(StorefrontDbContext context) : IOrderQueries
     {
         var orders = context.Orders.AsNoTracking().Where(o => o.CustomerId == customerId);
         var totalCount = await orders.CountAsync(cancellationToken);
-        var rows = await orders
+        var items = await orders
             .OrderByDescending(o => o.CreatedAt)
             .ThenByDescending(o => o.Id)
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
-            .Select(o => new { o.Number, o.Status, o.Currency, o.TotalAmount, ItemCount = o.Items.Count, o.CreatedAt })
+            .Select(o => new CustomerOrderListItemDto(
+                o.Number, o.Status.ToString(), o.Currency, o.TotalAmount, o.Items.Count, o.CreatedAt))
             .ToListAsync(cancellationToken);
-
-        var items = rows
-            .Select(o => new CustomerOrderListItemDto(o.Number, o.Status.ToString(), o.Currency, o.TotalAmount, o.ItemCount, o.CreatedAt))
-            .ToList();
         return new PagedResult<CustomerOrderListItemDto>(items, page, pageSize, totalCount);
     }
 
