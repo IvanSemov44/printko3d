@@ -2,12 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Storefront.Application.Assistant;
 using Storefront.Application.Contracts;
 using Storefront.Application.Health;
 using Storefront.Application.Migrations;
 using Storefront.Application.Payments;
 using Storefront.Application.Seeding;
 using Storefront.Application.Shipping;
+using Storefront.Infrastructure.Assistant;
 using Storefront.Infrastructure.Email;
 using Storefront.Infrastructure.Health;
 using Storefront.Infrastructure.Payments;
@@ -49,6 +51,8 @@ public static class DependencyInjection
         services.AddSingleton<TestPaymentProvider>();
         services.AddSingleton<IPaymentProvider>(sp => sp.GetRequiredService<TestPaymentProvider>());
         services.AddSingleton<IPaymentSimulator>(sp => sp.GetRequiredService<TestPaymentProvider>());
+        // The only model until a provider with a key comes (decision 0042); it needs no network.
+        services.AddSingleton<IChatModel, TestChatModel>();
         services.AddScoped<IDatabaseProbe, NpgsqlDatabaseProbe>();
         services.AddScoped<ISchemaProbe, MigrationSchemaProbe>();
         services.AddScoped<IDatabaseMigrator, EfDatabaseMigrator>();
