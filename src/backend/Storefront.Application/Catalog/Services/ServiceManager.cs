@@ -19,7 +19,7 @@ public sealed class ServiceManager(
     OrderLookupThrottle? lookupThrottle = null) : IServiceManager
 {
     private readonly Lazy<ICategoryService> _category = new(() => new CategoryService(repositories));
-    private readonly Lazy<IProductService> _product = new(() => new ProductService(repositories, imageStorage));
+    private readonly Lazy<IProductService> _product = new(() => new ProductService(repositories));
     private readonly Lazy<IProductVariantService> _productVariants = new(() => new ProductVariantService(repositories));
     private readonly Lazy<IProductImageService> _productImages = new(() => new ProductImageService(repositories, imageStorage));
 

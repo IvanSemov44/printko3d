@@ -14,7 +14,7 @@
   | --- | --- | --- |
   | D90 | `Requests/CustomerRequests.cs` (6 типа), `Requests/OrderLookupRequests.cs` (2 типа); правило 4 не се проверява от `ApiStructureTests` | 2 файла → 8 |
   | D77 | `useMutation` или `useQuery` направо в компонента: `account/ConfirmEmailPage`, `ExternalConnections`, `ForgotPasswordPage`, `ResetPasswordPage`, `checkout/TestPaymentPage`, `orders/MyOrderPage` (и `useQuery` в него) | 6 файла |
-  | D67 | `IProductService` има 17 публични метода (граница 12); 9 от тях (варианти и снимки) само предават към `ProductVariantService` и `ProductImageService`. `AddVariantAsync` се вика от 12 файла | 17 → 8 |
+  | D67 | `IProductService` има 17 публични метода (граница 12); 10 от тях (варианти и снимки) само предават към `ProductVariantService` и `ProductImageService`. `AddVariantAsync` се вика от 12 файла | 17 → 7 |
   | D38, D39 | `product.not_found` и `store_settings.not_found` на по две места; `EnsureCategoryExistsAsync` чете цялата категория | 3 услуги |
   | D40 | `ProductManagementTests` 815, `AdminProductsApiTests` 796, `ProductImageManagementTests` 529, `AdminProductImagesApiTests` 520 реда | 4 файла |
   | D28 | `fireEvent.` в тестовете: admin `products` 71, `categories` 22, `settings` 15, `App.test` 8; storefront `cart` 37, `product` 7, `catalog` 5, `layout` 4 | 171 |
@@ -46,7 +46,7 @@
 
 **39d: продуктовите услуги (D67, D38, D39)**
 
-- `IServiceManager` дава `ProductVariants` и `ProductImages` със свои интерфейси. Контролерите, семето и тестовете ги викат направо; `IProductService` и `ProductService` нямат методите за варианти и снимки (8 публични метода).
+- `IServiceManager` дава `ProductVariants` и `ProductImages` със свои интерфейси. Контролерите, семето и тестовете ги викат направо; `IProductService` и `ProductService` нямат методите за варианти и снимки (7 публични метода).
 - `product.not_found` и `store_settings.not_found` се създават на едно място всеки (D38).
 - `ICategoryRepository.ExistsAsync(id, ct)` с `AnyAsync`; `EnsureCategoryExistsAsync` го ползва. Тест в `CatalogServiceTests` (D39).
 - Тестовете минават с еднакъв брой; `FileSizeTests` минава без ред за `ProductService`.
