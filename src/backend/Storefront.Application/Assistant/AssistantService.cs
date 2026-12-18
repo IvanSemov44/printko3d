@@ -63,7 +63,8 @@ internal sealed class AssistantService : IAssistantService
 
     /// <summary>
     /// Keeps the newest messages that fit in <paramref name="maxLength"/> characters, whole and in order (decision 0042).
-    /// The last message is always kept. It stops at the first message that does not fit, so no gap is left in the middle.
+    /// The last message is always kept. It stops at the first message that does not fit, so no gap is left in the middle,
+    /// then leaves out the assistant's messages at the start, so the history starts with the buyer.
     /// </summary>
     private static IReadOnlyList<ChatMessage> TrimHistory(IReadOnlyList<ChatMessage> messages, int maxLength)
     {
@@ -78,6 +79,12 @@ internal sealed class AssistantService : IAssistantService
         {
             first--;
             length += messages[first].Text.Length;
+        }
+
+        // Providers want the buyer to speak first, so a history never starts with the assistant.
+        while (first < messages.Count - 1 && messages[first].Role == ChatRole.Assistant)
+        {
+            first++;
         }
 
         return first == 0 ? messages : [.. messages.Skip(first)];

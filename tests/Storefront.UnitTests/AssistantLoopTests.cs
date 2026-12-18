@@ -265,13 +265,39 @@ public class AssistantLoopTests
     [Fact]
     public async Task Send_WithAHistoryOverTheLimit_StopsAtTheFirstMessageThatDoesNotFit()
     {
-        var request = Conversation(100, 600, 300, 400);
+        var request = Conversation(100, 600, 200, 300, 400);
         var model = new ScriptedChatModel(Text("Hello."));
         var service = CreateServiceWithHistoryLimit(model, 1000);
 
         await service.SendAsync(request, Guest, CancellationToken.None);
 
         Assert.Equal(request.Messages.Skip(2), model.Requests[0].History);
+    }
+
+    [Fact]
+    public async Task Send_WhenTheTrimmedHistoryWouldStartWithTheAssistant_LeavesThatMessageOutToo()
+    {
+        var request = Conversation(900, 200, 100, 200, 400);
+        var model = new ScriptedChatModel(Text("Hello."));
+        var service = CreateServiceWithHistoryLimit(model, 1000);
+
+        await service.SendAsync(request, Guest, CancellationToken.None);
+
+        Assert.Equal(request.Messages.Skip(2), model.Requests[0].History);
+        Assert.Equal(ChatRole.Buyer, model.Requests[0].History[0].Role);
+    }
+
+    [Fact]
+    public async Task Send_WhenTheWholeHistoryStartsWithTheAssistant_GivesTheModelTheBuyersMessagesFirst()
+    {
+        var request = Conversation(100, 200, 300);
+        request = new AssistantRequest([new ChatMessage(ChatRole.Assistant, "Hi, how can I help?"), .. request.Messages]);
+        var model = new ScriptedChatModel(Text("Hello."));
+        var service = CreateServiceWithHistoryLimit(model, 1000);
+
+        await service.SendAsync(request, Guest, CancellationToken.None);
+
+        Assert.Equal(request.Messages.Skip(1), model.Requests[0].History);
     }
 
     [Fact]
@@ -296,19 +322,21 @@ public class AssistantLoopTests
     }
 
     [Theory]
-    [InlineData(0, 1000, 8000, 20, 60)]
-    [InlineData(21, 1000, 8000, 20, 60)]
-    [InlineData(5, 0, 8000, 20, 60)]
-    [InlineData(5, 4001, 8000, 20, 60)]
-    [InlineData(5, 1000, 999, 20, 60)]
-    [InlineData(5, 1000, 50_001, 20, 60)]
-    [InlineData(5, 2000, 1500, 20, 60)]
-    [InlineData(5, 1000, 8000, 0, 60)]
-    [InlineData(5, 1000, 8000, 1001, 60)]
-    [InlineData(5, 1000, 8000, 20, 0)]
-    [InlineData(5, 1000, 8000, 20, 1001)]
+    [InlineData(0, 1000, 8000, 20, 60, 300)]
+    [InlineData(21, 1000, 8000, 20, 60, 300)]
+    [InlineData(5, 0, 8000, 20, 60, 300)]
+    [InlineData(5, 4001, 8000, 20, 60, 300)]
+    [InlineData(5, 1000, 999, 20, 60, 300)]
+    [InlineData(5, 1000, 50_001, 20, 60, 300)]
+    [InlineData(5, 2000, 1500, 20, 60, 300)]
+    [InlineData(5, 1000, 8000, 0, 60, 300)]
+    [InlineData(5, 1000, 8000, 1001, 60, 300)]
+    [InlineData(5, 1000, 8000, 20, 0, 300)]
+    [InlineData(5, 1000, 8000, 20, 1001, 300)]
+    [InlineData(5, 1000, 8000, 20, 60, 0)]
+    [InlineData(5, 1000, 8000, 20, 60, 1001)]
     public void Options_OutsideTheirBounds_AreInvalid(
-        int maxTurns, int maxMessageLength, int maxHistoryLength, int guestPerHour, int customerPerHour)
+        int maxTurns, int maxMessageLength, int maxHistoryLength, int guestPerHour, int customerPerHour, int newGuestPerHour)
     {
         var options = new AssistantOptions
         {
@@ -317,6 +345,7 @@ public class AssistantLoopTests
             MaxHistoryLength = maxHistoryLength,
             GuestMessagesPerHour = guestPerHour,
             CustomerMessagesPerHour = customerPerHour,
+            NewGuestMessagesPerHour = newGuestPerHour,
         };
 
         Assert.False(AssistantOptions.IsValid(options));

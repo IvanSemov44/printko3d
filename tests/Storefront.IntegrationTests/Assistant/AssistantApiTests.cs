@@ -32,6 +32,9 @@ public sealed class AssistantApiTests(PostgresFixture postgres)
         """{"messages":[{"role":"Buyer","text":""}]}""",
         """{"messages":[{"role":"Buyer","text":"   "}]}""",
         """{"messages":[{"role":"Buyer"}]}""",
+        """{"messages":[{"text":"Hello"}]}""",
+        """{"messages":[{"role":null,"text":"Hello"}]}""",
+        """{"messages":[{"text":"Hi"},{"role":"Buyer","text":"Hello"}]}""",
         """{"messages":[{"role":"Tool","text":"{\"ok\":true}"},{"role":"Buyer","text":"Hello"}]}""",
         """{"messages":[{"role":5,"text":"Hello"},{"role":"Buyer","text":"Hello"}]}""",
         $$"""{"messages":[{"role":"Assistant","text":"{{new string('a', 1001)}}"},{"role":"Buyer","text":"Hello"}]}""",
@@ -173,9 +176,9 @@ public sealed class AssistantApiTests(PostgresFixture postgres)
     }
 
     [Fact]
-    public async Task Send_WithMadeUpCookies_CountsThemTogether_AndARefusedOneCreatesNoCart()
+    public async Task Send_WithMadeUpCookies_CountsThemTogetherWithTheNewGuestLimit_AndARefusedOneCreatesNoCart()
     {
-        await using var host = await CreateHostAsync(guestPerHour: 2);
+        await using var host = await CreateHostAsync(guestPerHour: 20, newGuestPerHour: 2);
         var responses = new List<HttpResponseMessage>();
 
         // Well-formed values that the server never made: each one would be a new count if made-up values were trusted.
@@ -193,7 +196,7 @@ public sealed class AssistantApiTests(PostgresFixture postgres)
     [Fact]
     public async Task Send_AsASignedInBuyer_CountsByTheAccountWithItsOwnHigherLimit()
     {
-        await using var host = await CreateHostAsync(guestPerHour: 1, customerPerHour: 3);
+        await using var host = await CreateHostAsync(guestPerHour: 1, newGuestPerHour: 1, customerPerHour: 3);
         var session = await RegisterAndLoginAsync(host, "buyer@example.test");
         Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Post, Url, Question)).StatusCode);
 
@@ -206,7 +209,8 @@ public sealed class AssistantApiTests(PostgresFixture postgres)
         Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests], statuses);
     }
 
-    private Task<AuthApiHost> CreateHostAsync(bool enabled = true, int guestPerHour = 20, int customerPerHour = 60) =>
+    private Task<AuthApiHost> CreateHostAsync(
+        bool enabled = true, int guestPerHour = 20, int newGuestPerHour = 300, int customerPerHour = 60) =>
         AuthApiHost.CreateAsync(
             postgres,
             createAdmin: false,
@@ -219,6 +223,7 @@ public sealed class AssistantApiTests(PostgresFixture postgres)
             {
                 ["Assistant:Enabled"] = enabled ? "true" : "false",
                 ["Assistant:GuestMessagesPerHour"] = guestPerHour.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["Assistant:NewGuestMessagesPerHour"] = newGuestPerHour.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 ["Assistant:CustomerMessagesPerHour"] = customerPerHour.ToString(System.Globalization.CultureInfo.InvariantCulture),
             });
 

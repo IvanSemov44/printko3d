@@ -49,11 +49,15 @@ public sealed class AssistantOptions
 
     public const int HighestMaxHistoryLength = 50_000;
 
-    /// <summary>
-    /// Messages in one hour for a guest, counted by the cart of the cookie. Every request without a known cart shares one
-    /// count with this limit (decision 0043).
-    /// </summary>
+    /// <summary>Messages in one hour for a guest, counted by the cart of the cookie.</summary>
     public int GuestMessagesPerHour { get; set; } = 20;
+
+    /// <summary>
+    /// Messages in one hour shared by every request without a known cart: the first message of a new guest, or of one whose
+    /// cart was cleaned up. Higher than <see cref="GuestMessagesPerHour"/>, so one client cannot easily use it up for all
+    /// new guests (decision 0043).
+    /// </summary>
+    public int NewGuestMessagesPerHour { get; set; } = 300;
 
     /// <summary>Messages in one hour for a signed-in buyer, counted by the account.</summary>
     public int CustomerMessagesPerHour { get; set; } = 60;
@@ -67,7 +71,8 @@ public sealed class AssistantOptions
         + $"Assistant:MaxMessageLength between {LowestMaxMessageLength} and {HighestMaxMessageLength}, "
         + $"Assistant:MaxHistoryLength between {LowestMaxHistoryLength} and {HighestMaxHistoryLength} "
         + "and not less than Assistant:MaxMessageLength, "
-        + $"and Assistant:GuestMessagesPerHour and Assistant:CustomerMessagesPerHour between {LowestMessagesPerHour} and {HighestMessagesPerHour}.";
+        + "and Assistant:GuestMessagesPerHour, Assistant:NewGuestMessagesPerHour and Assistant:CustomerMessagesPerHour "
+        + $"between {LowestMessagesPerHour} and {HighestMessagesPerHour}.";
 
     public static bool IsValid(AssistantOptions options) =>
         options.MaxTurns is >= LowestMaxTurns and <= HighestMaxTurns
@@ -75,6 +80,7 @@ public sealed class AssistantOptions
         && options.MaxHistoryLength is >= LowestMaxHistoryLength and <= HighestMaxHistoryLength
         && options.MaxHistoryLength >= options.MaxMessageLength
         && options.GuestMessagesPerHour is >= LowestMessagesPerHour and <= HighestMessagesPerHour
+        && options.NewGuestMessagesPerHour is >= LowestMessagesPerHour and <= HighestMessagesPerHour
         && options.CustomerMessagesPerHour is >= LowestMessagesPerHour and <= HighestMessagesPerHour;
 }
 
