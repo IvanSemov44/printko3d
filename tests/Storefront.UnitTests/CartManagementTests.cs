@@ -426,6 +426,57 @@ public sealed class CartManagementTests
     }
 
     [Fact]
+    public async Task CreateEmpty_CreatesAnEmptyCartForANewToken()
+    {
+        var token = await Service().CreateEmptyCartAsync(default);
+
+        var cart = Assert.Single(_repositories.Carts);
+        Assert.True(CartToken.TryHash(token, out var hash));
+        Assert.Equal(hash, cart.TokenHash);
+        Assert.Empty(cart.Items);
+        Assert.Equal(1, _repositories.SaveCount);
+    }
+
+    [Fact]
+    public async Task CreateEmpty_TwiceGivesTwoCartsWithDifferentTokens()
+    {
+        var service = Service();
+
+        var first = await service.CreateEmptyCartAsync(default);
+        var second = await service.CreateEmptyCartAsync(default);
+
+        Assert.NotEqual(first, second);
+        Assert.Equal(2, _repositories.Carts.Count);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("not-a-token")]
+    [InlineData("AAAAAAAAAAAAAAAAAAAAAA")]
+    public async Task FindToken_WithoutACookie_OrWithAnUnknownOne_IsNullAndCreatesNothing(string? unknown)
+    {
+        var token = await Service().FindCartTokenAsync(unknown, default);
+
+        Assert.Null(token);
+        Assert.Empty(_repositories.Carts);
+        Assert.Equal(0, _repositories.SaveCount);
+    }
+
+    [Fact]
+    public async Task FindToken_WithTheCookieOfACart_ReturnsItsTokenAndChangesNothing()
+    {
+        var (service, token, _) = await CartWithOneLineAsync();
+        var saves = _repositories.SaveCount;
+
+        var found = await service.FindCartTokenAsync(token, default);
+
+        Assert.Equal(token, found);
+        Assert.Single(_repositories.Carts);
+        Assert.Equal(saves, _repositories.SaveCount);
+    }
+
+    [Fact]
     public async Task GetItem_OfALineThatIsNotThere_OrWithoutACart_IsNotFound()
     {
         var (service, token, _) = await CartWithOneLineAsync();

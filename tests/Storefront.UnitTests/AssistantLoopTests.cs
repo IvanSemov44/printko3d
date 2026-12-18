@@ -238,6 +238,120 @@ public class AssistantLoopTests
     }
 
     [Fact]
+    public async Task Send_WithAHistoryExactlyAtTheLimit_GivesTheModelAllOfIt()
+    {
+        var request = Conversation(400, 300, 300);
+        var model = new ScriptedChatModel(Text("Hello."));
+        var service = CreateServiceWithHistoryLimit(model, 1000);
+
+        await service.SendAsync(request, Guest, CancellationToken.None);
+
+        Assert.Equal(request.Messages, model.Requests[0].History);
+    }
+
+    [Fact]
+    public async Task Send_WithAHistoryOverTheLimit_LeavesOutTheOldestMessagesWholeOnEveryTurn()
+    {
+        var request = Conversation(500, 300, 200, 400);
+        var tool = new RecordingTool("search_products");
+        var model = new ScriptedChatModel(Calls(Call("call-1", "search_products")), Text("Hello."));
+        var service = CreateServiceWithHistoryLimit(model, 1000, tool);
+
+        await service.SendAsync(request, Guest, CancellationToken.None);
+
+        Assert.All(model.Requests, sent => Assert.Equal(request.Messages.Skip(1), sent.History));
+    }
+
+    [Fact]
+    public async Task Send_WithAHistoryOverTheLimit_StopsAtTheFirstMessageThatDoesNotFit()
+    {
+        var request = Conversation(100, 600, 200, 300, 400);
+        var model = new ScriptedChatModel(Text("Hello."));
+        var service = CreateServiceWithHistoryLimit(model, 1000);
+
+        await service.SendAsync(request, Guest, CancellationToken.None);
+
+        Assert.Equal(request.Messages.Skip(2), model.Requests[0].History);
+    }
+
+    [Fact]
+    public async Task Send_WhenTheTrimmedHistoryWouldStartWithTheAssistant_LeavesThatMessageOutToo()
+    {
+        var request = Conversation(900, 200, 100, 200, 400);
+        var model = new ScriptedChatModel(Text("Hello."));
+        var service = CreateServiceWithHistoryLimit(model, 1000);
+
+        await service.SendAsync(request, Guest, CancellationToken.None);
+
+        Assert.Equal(request.Messages.Skip(2), model.Requests[0].History);
+        Assert.Equal(ChatRole.Buyer, model.Requests[0].History[0].Role);
+    }
+
+    [Fact]
+    public async Task Send_WhenTheWholeHistoryStartsWithTheAssistant_GivesTheModelTheBuyersMessagesFirst()
+    {
+        var request = Conversation(100, 200, 300);
+        request = new AssistantRequest([new ChatMessage(ChatRole.Assistant, "Hi, how can I help?"), .. request.Messages]);
+        var model = new ScriptedChatModel(Text("Hello."));
+        var service = CreateServiceWithHistoryLimit(model, 1000);
+
+        await service.SendAsync(request, Guest, CancellationToken.None);
+
+        Assert.Equal(request.Messages.Skip(1), model.Requests[0].History);
+    }
+
+    [Fact]
+    public async Task Send_WhenOnlyTheLastMessageFits_KeepsItWhole()
+    {
+        var request = Conversation(300, 900);
+        var model = new ScriptedChatModel(Text("Hello."));
+        var service = CreateServiceWithHistoryLimit(model, 1000);
+
+        await service.SendAsync(request, Guest, CancellationToken.None);
+
+        Assert.Equal([request.Messages[^1]], model.Requests[0].History);
+    }
+
+    [Fact]
+    public void Options_ByDefault_AreValidAndTurnTheAssistantOff()
+    {
+        var options = new AssistantOptions();
+
+        Assert.True(AssistantOptions.IsValid(options));
+        Assert.False(options.Enabled);
+    }
+
+    [Theory]
+    [InlineData(0, 1000, 8000, 20, 60, 300)]
+    [InlineData(21, 1000, 8000, 20, 60, 300)]
+    [InlineData(5, 0, 8000, 20, 60, 300)]
+    [InlineData(5, 4001, 8000, 20, 60, 300)]
+    [InlineData(5, 1000, 999, 20, 60, 300)]
+    [InlineData(5, 1000, 50_001, 20, 60, 300)]
+    [InlineData(5, 2000, 1500, 20, 60, 300)]
+    [InlineData(5, 1000, 8000, 0, 60, 300)]
+    [InlineData(5, 1000, 8000, 1001, 60, 300)]
+    [InlineData(5, 1000, 8000, 20, 0, 300)]
+    [InlineData(5, 1000, 8000, 20, 1001, 300)]
+    [InlineData(5, 1000, 8000, 20, 60, 0)]
+    [InlineData(5, 1000, 8000, 20, 60, 1001)]
+    public void Options_OutsideTheirBounds_AreInvalid(
+        int maxTurns, int maxMessageLength, int maxHistoryLength, int guestPerHour, int customerPerHour, int newGuestPerHour)
+    {
+        var options = new AssistantOptions
+        {
+            MaxTurns = maxTurns,
+            MaxMessageLength = maxMessageLength,
+            MaxHistoryLength = maxHistoryLength,
+            GuestMessagesPerHour = guestPerHour,
+            CustomerMessagesPerHour = customerPerHour,
+            NewGuestMessagesPerHour = newGuestPerHour,
+        };
+
+        Assert.False(AssistantOptions.IsValid(options));
+    }
+
+    [Fact]
     public void Guest_WhenWrittenAsText_HidesTheCartToken()
     {
         var text = new AssistantCaller.Guest("secret-cart-token").ToString();
@@ -250,6 +364,15 @@ public class AssistantLoopTests
 
     private static AssistantService CreateService(IChatModel model, int maxTurns, params IAssistantTool[] tools) =>
         new(model, tools, new AssistantOptions { MaxTurns = maxTurns });
+
+    private static AssistantService CreateServiceWithHistoryLimit(IChatModel model, int maxHistoryLength, params IAssistantTool[] tools) =>
+        new(model, tools, new AssistantOptions { MaxHistoryLength = maxHistoryLength });
+
+    /// <summary>Messages of the given lengths, oldest first, taking turns and ending with the buyer's.</summary>
+    private static AssistantRequest Conversation(params int[] lengths) =>
+        new([.. lengths.Select((length, index) => new ChatMessage(
+            (lengths.Length - 1 - index) % 2 == 0 ? ChatRole.Buyer : ChatRole.Assistant,
+            new string((char)('a' + index), length)))]);
 
     private static ChatModelReply Text(string text) => new(text, [], 0, 0);
 

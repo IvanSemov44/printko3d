@@ -30,6 +30,8 @@ public sealed partial class ClosedByDefaultTests(PostgresFixture postgres)
         "POST api/v1/orders/lookup",
         "POST api/v1/orders/lookup-by-token",
         "GET api/v1/shipping/quotes",
+        // A buyer with or without an account talks to the assistant, which is off by default (decisions 0042 and 0043, task 40c).
+        "POST api/v1/assistant/messages",
         // A buyer without an account pays an order; the provider calls the notifications address with a signature (decision 0035, task 26c2).
         "PUT api/v1/orders/{number:int}/payment",
         "GET api/v1/payments/mode",

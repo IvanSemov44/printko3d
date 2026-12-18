@@ -103,6 +103,21 @@ internal sealed class CartService(IRepositoryManager repositories) : ICartServic
         return await SaveAsync(cart, hash, currentToken, touch: true, cancellationToken);
     }
 
+    public async Task<string?> FindCartTokenAsync(string? token, CancellationToken cancellationToken) =>
+        CartToken.TryHash(token, out var hash)
+        && await repositories.Cart.GetByTokenHashAsync(hash, trackChanges: false, cancellationToken) is not null
+            ? token
+            : null;
+
+    public async Task<string> CreateEmptyCartAsync(CancellationToken cancellationToken)
+    {
+        var newToken = CartToken.Create();
+        CartToken.TryHash(newToken, out var hash);
+        repositories.Cart.Create(new Cart { TokenHash = hash });
+        await repositories.SaveAsync(cancellationToken);
+        return newToken;
+    }
+
     public async Task<CartChange> MergeIntoAccountAsync(string? token, Guid customerId, CancellationToken cancellationToken)
     {
         var (guest, hash, currentToken) = await FindAsync(token, cancellationToken);

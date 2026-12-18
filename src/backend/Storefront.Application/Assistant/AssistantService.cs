@@ -36,10 +36,11 @@ internal sealed class AssistantService : IAssistantService
         var changed = new List<string>();
         var inputTokens = 0;
         var outputTokens = 0;
+        var history = TrimHistory(request.Messages, _options.MaxHistoryLength);
 
         for (var turn = 0; turn < _options.MaxTurns; turn++)
         {
-            var reply = await _model.CompleteAsync(new ChatModelRequest(request.Messages, descriptions, [.. turns]), cancellationToken);
+            var reply = await _model.CompleteAsync(new ChatModelRequest(history, descriptions, [.. turns]), cancellationToken);
             inputTokens += reply.InputTokens;
             outputTokens += reply.OutputTokens;
 
@@ -58,6 +59,35 @@ internal sealed class AssistantService : IAssistantService
         }
 
         return new AssistantReply(AssistantOutcome.TurnLimitReached, null, inputTokens, outputTokens, changed);
+    }
+
+    /// <summary>
+    /// Keeps the newest messages that fit in <paramref name="maxLength"/> characters, whole and in order (decision 0042).
+    /// The last message is always kept. It stops at the first message that does not fit, so no gap is left in the middle,
+    /// then leaves out the assistant's messages at the start, so the history starts with the buyer.
+    /// </summary>
+    private static IReadOnlyList<ChatMessage> TrimHistory(IReadOnlyList<ChatMessage> messages, int maxLength)
+    {
+        if (messages.Count == 0)
+        {
+            return messages;
+        }
+
+        var first = messages.Count - 1;
+        var length = messages[first].Text.Length;
+        while (first > 0 && length + messages[first - 1].Text.Length <= maxLength)
+        {
+            first--;
+            length += messages[first].Text.Length;
+        }
+
+        // Providers want the buyer to speak first, so a history never starts with the assistant.
+        while (first < messages.Count - 1 && messages[first].Role == ChatRole.Assistant)
+        {
+            first++;
+        }
+
+        return first == 0 ? messages : [.. messages.Skip(first)];
     }
 
     private static async Task<string> RunAsync(
