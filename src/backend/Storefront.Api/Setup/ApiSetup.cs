@@ -4,6 +4,7 @@ using Storefront.Api.Auth;
 using Storefront.Api.Background;
 using Storefront.Api.Cart;
 using Storefront.Api.Errors;
+using Storefront.Application.Assistant;
 using Storefront.Application.Carts;
 using Storefront.Application.Catalog;
 using Storefront.Application.Contracts;
@@ -42,6 +43,7 @@ internal static class ApiSetup
         builder.AddOrders();
         builder.AddPayments();
         builder.AddEmailOutbox();
+        builder.AddAssistant();
         builder.Services
             .AddOptions<SiteOptions>()
             .Bind(builder.Configuration.GetSection(SiteOptions.SectionName))
@@ -160,6 +162,17 @@ internal static class ApiSetup
             // With payment off nobody can pay, so no order has a deadline and there is nothing to cancel.
             builder.Services.AddHostedService<PaymentExpiryWorker>();
         }
+    }
+
+    /// <summary>The AI assistant (decision 0042): its settings, checked at startup. The model is registered by the infrastructure.</summary>
+    private static void AddAssistant(this WebApplicationBuilder builder)
+    {
+        builder.Services
+            .AddOptions<AssistantOptions>()
+            .Bind(builder.Configuration.GetSection(AssistantOptions.SectionName))
+            .Validate(AssistantOptions.IsValid, AssistantOptions.InvalidMessage)
+            .ValidateOnStart();
+        builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<AssistantOptions>>().Value);
     }
 
     /// <summary>The queue of outgoing emails (decision 0036): its settings, checked at startup, and the worker that sends them.</summary>
