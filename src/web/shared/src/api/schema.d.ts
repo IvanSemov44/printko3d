@@ -3259,6 +3259,82 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/api/v1/assistant/messages': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post: {
+      parameters: {
+        query?: never;
+        header?: never;
+        path?: never;
+        cookie?: never;
+      };
+      requestBody: {
+        content: {
+          'application/json': components['schemas']['SendAssistantMessageRequest'];
+          'text/json': components['schemas']['SendAssistantMessageRequest'];
+          'application/*+json': components['schemas']['SendAssistantMessageRequest'];
+        };
+      };
+      responses: {
+        /** @description OK */
+        200: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['AssistantReplyDto'];
+            'application/json': components['schemas']['AssistantReplyDto'];
+            'text/json': components['schemas']['AssistantReplyDto'];
+          };
+        };
+        /** @description Bad Request */
+        400: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Forbidden */
+        403: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+        /** @description Not Found */
+        404: {
+          headers: {
+            [name: string]: unknown;
+          };
+          content: {
+            'text/plain': components['schemas']['ProblemDetails'];
+            'application/json': components['schemas']['ProblemDetails'];
+            'text/json': components['schemas']['ProblemDetails'];
+          };
+        };
+      };
+    };
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   '/api/v1/auth/login': {
     parameters: {
       query?: never;
@@ -4899,6 +4975,17 @@ export interface components {
     AdminUserDto: {
       email: string;
     };
+    AssistantMessageItem: {
+      role: components['schemas']['ChatRole'];
+      text: string;
+    };
+    /** @enum {unknown} */
+    AssistantOutcome: 'Answered' | 'TurnLimitReached';
+    AssistantReplyDto: {
+      outcome: components['schemas']['AssistantOutcome'];
+      text: null | string;
+      changed: string[];
+    };
     CartDto: {
       lines: components['schemas']['CartLineDto'][];
       /** Format: int32 */
@@ -4968,6 +5055,8 @@ export interface components {
     ChangeOrderStatusRequest: {
       status: components['schemas']['OrderStatus'];
     };
+    /** @enum {unknown} */
+    ChatRole: 'Buyer' | 'Assistant';
     CompleteTestPaymentRequest: {
       outcome: components['schemas']['PaymentOutcome'];
     };
@@ -5349,6 +5438,9 @@ export interface components {
       email: string;
       token: string;
       newPassword: string;
+    };
+    SendAssistantMessageRequest: {
+      messages: components['schemas']['AssistantMessageItem'][];
     };
     SetCartItemQuantityRequest: {
       /** Format: int32 */
