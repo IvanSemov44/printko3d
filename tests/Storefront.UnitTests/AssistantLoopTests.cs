@@ -162,25 +162,87 @@ public class AssistantLoopTests
     }
 
     [Fact]
-    public async Task Send_WithACancelledToken_PassesTheTokenToTheModel()
+    public async Task Send_PassesTheCallersTokenToTheModel()
     {
-        var model = new ScriptedChatModel(Text("Never sent."));
+        using var source = new CancellationTokenSource();
+        var model = new ScriptedChatModel(Text("Hello."));
         var service = CreateService(model);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.SendAsync(Question, Guest, new CancellationToken(canceled: true)));
+        await service.SendAsync(Question, Guest, source.Token);
+
+        Assert.Equal(source.Token, Assert.Single(model.Tokens));
     }
 
     [Fact]
-    public async Task Send_WhenAToolIsCancelled_StopsInsteadOfReportingAFailure()
+    public async Task Send_WhenTheCallerCancelsWhileAToolRuns_StopsInsteadOfReportingAFailure()
     {
-        var tool = new RecordingTool("search_products", failure: new OperationCanceledException());
+        using var source = new CancellationTokenSource();
+        var tool = new RecordingTool(
+            "search_products",
+            failure: new OperationCanceledException(source.Token),
+            onRun: source.Cancel);
         var model = new ScriptedChatModel(Calls(Call("call-1", "search_products")), Text("Never reached."));
         var service = CreateService(model, tool);
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => service.SendAsync(Question, Guest, CancellationToken.None));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.SendAsync(Question, Guest, source.Token));
         Assert.Single(model.Requests);
+    }
+
+    [Fact]
+    public async Task Send_WhenAToolTimesOutWhileTheCallerWaits_TellsTheModelItFailed()
+    {
+        var tool = new RecordingTool("search_products", failure: new TaskCanceledException("The request timed out."));
+        var model = new ScriptedChatModel(Calls(Call("call-1", "search_products")), Text("Please try again."));
+        var service = CreateService(model, tool);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal("""{"error":"tool_failed"}""", model.Requests[1].ToolTurns[0].Results[0].Content);
+        Assert.Equal("Please try again.", reply.Text);
+    }
+
+    [Fact]
+    public async Task Send_WhenAToolResultCannotBeSerialized_TellsTheModelItFailed()
+    {
+        var tool = new RecordingTool("search_products", result: typeof(string));
+        var model = new ScriptedChatModel(Calls(Call("call-1", "search_products")), Text("Please try again."));
+        var service = CreateService(model, tool);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal("""{"error":"tool_failed"}""", model.Requests[1].ToolTurns[0].Results[0].Content);
+        Assert.Equal("Please try again.", reply.Text);
+    }
+
+    [Fact]
+    public async Task Send_WhenAToolThatChangesTheCartFails_StillListsTheCart()
+    {
+        var add = new RecordingTool("add_to_cart", changes: "cart", failure: new InvalidOperationException("Failed after saving."));
+        var model = new ScriptedChatModel(Calls(Call("call-1", "add_to_cart")), Text("Please try again."));
+        var service = CreateService(model, add);
+
+        var reply = await service.SendAsync(Question, Guest, CancellationToken.None);
+
+        Assert.Equal(["cart"], reply.Changed);
+    }
+
+    [Fact]
+    public void Create_WithTwoToolsOfTheSameName_FailsAndNamesTheTool()
+    {
+        var model = new ScriptedChatModel(Text("Never sent."));
+
+        var exception = Assert.Throws<InvalidOperationException>(
+            () => CreateService(model, new RecordingTool("search_products"), new RecordingTool("search_products")));
+
+        Assert.Contains("search_products", exception.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Guest_WhenWrittenAsText_HidesTheCartToken()
+    {
+        var text = new AssistantCaller.Guest("secret-cart-token").ToString();
+
+        Assert.DoesNotContain("secret-cart-token", text, StringComparison.Ordinal);
     }
 
     private static AssistantService CreateService(IChatModel model, params IAssistantTool[] tools) =>
@@ -196,17 +258,20 @@ public class AssistantLoopTests
     private static ToolCall Call(string id, string name) =>
         new(id, name, JsonSerializer.SerializeToElement(new { query = "red vase" }));
 
-    /// <summary>Answers with the given replies in order, like a model would, and keeps every request it got.</summary>
+    /// <summary>Answers with the given replies in order, like a model would, and keeps every request and token it got.</summary>
     private sealed class ScriptedChatModel(params ChatModelReply[] replies) : IChatModel
     {
         private readonly Queue<ChatModelReply> _replies = new(replies);
 
         public List<ChatModelRequest> Requests { get; } = [];
 
+        public List<CancellationToken> Tokens { get; } = [];
+
         public Task<ChatModelReply> CompleteAsync(ChatModelRequest request, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
             Requests.Add(request);
+            Tokens.Add(cancellationToken);
             return _replies.TryDequeue(out var reply)
                 ? Task.FromResult(reply)
                 : throw new InvalidOperationException("The script has no more replies.");
@@ -220,7 +285,8 @@ public class AssistantLoopTests
         string? changes = null,
         Func<AssistantCaller, bool>? availableTo = null,
         object? result = null,
-        Exception? failure = null) : IAssistantTool
+        Exception? failure = null,
+        Action? onRun = null) : IAssistantTool
     {
         public List<ToolRun> Calls { get; } = [];
 
@@ -237,6 +303,7 @@ public class AssistantLoopTests
         public Task<object> ExecuteAsync(JsonElement input, AssistantCaller caller, CancellationToken cancellationToken)
         {
             Calls.Add(new ToolRun(input, caller));
+            onRun?.Invoke();
             return failure is null ? Task.FromResult(result ?? new { Ok = true }) : Task.FromException<object>(failure);
         }
     }

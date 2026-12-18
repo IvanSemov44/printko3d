@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace Storefront.Application.Assistant;
 
-internal sealed class AssistantService(IChatModel model, IEnumerable<IAssistantTool> tools, AssistantOptions options) : IAssistantService
+internal sealed class AssistantService : IAssistantService
 {
     // The model learns only that something went wrong, never the details: they may hold internal names or data.
     private const string UnknownToolResult = """{"error":"unknown_tool"}""";
@@ -10,18 +10,36 @@ internal sealed class AssistantService(IChatModel model, IEnumerable<IAssistantT
 
     private static readonly JsonSerializerOptions ResultJson = new(JsonSerializerDefaults.Web);
 
+    private readonly IChatModel _model;
+    private readonly IReadOnlyList<IAssistantTool> _tools;
+    private readonly AssistantOptions _options;
+
+    public AssistantService(IChatModel model, IEnumerable<IAssistantTool> tools, AssistantOptions options)
+    {
+        _model = model;
+        _tools = [.. tools];
+        _options = options;
+
+        // Checked here, so a registration mistake gives a clear message instead of a dictionary error in every request.
+        var repeated = _tools.GroupBy(tool => tool.Name, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1);
+        if (repeated is not null)
+        {
+            throw new InvalidOperationException($"Two assistant tools are registered with the name '{repeated.Key}'.");
+        }
+    }
+
     public async Task<AssistantReply> SendAsync(AssistantRequest request, AssistantCaller caller, CancellationToken cancellationToken)
     {
-        var allowed = tools.Where(tool => tool.IsAvailableTo(caller)).ToDictionary(tool => tool.Name, StringComparer.Ordinal);
+        var allowed = _tools.Where(tool => tool.IsAvailableTo(caller)).ToDictionary(tool => tool.Name, StringComparer.Ordinal);
         var descriptions = allowed.Values.Select(tool => new ToolDescription(tool.Name, tool.Description, tool.InputSchema)).ToList();
         var turns = new List<ToolTurn>();
         var changed = new List<string>();
         var inputTokens = 0;
         var outputTokens = 0;
 
-        for (var turn = 0; turn < options.MaxTurns; turn++)
+        for (var turn = 0; turn < _options.MaxTurns; turn++)
         {
-            var reply = await model.CompleteAsync(new ChatModelRequest(request.Messages, descriptions, [.. turns]), cancellationToken);
+            var reply = await _model.CompleteAsync(new ChatModelRequest(request.Messages, descriptions, [.. turns]), cancellationToken);
             inputTokens += reply.InputTokens;
             outputTokens += reply.OutputTokens;
 
@@ -55,22 +73,22 @@ internal sealed class AssistantService(IChatModel model, IEnumerable<IAssistantT
             return UnknownToolResult;
         }
 
-        object result;
-        try
-        {
-            result = await tool.ExecuteAsync(call.Input, caller, cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            // A failed tool is one answer to the model, not the end of the conversation: it may try another way.
-            return ToolFailedResult;
-        }
-
+        // Listed before the tool runs: a tool that fails may already have changed something.
         if (tool.Changes is { } area && !changed.Contains(area))
         {
             changed.Add(area);
         }
 
-        return JsonSerializer.Serialize(result, ResultJson);
+        try
+        {
+            var result = await tool.ExecuteAsync(call.Input, caller, cancellationToken);
+            return JsonSerializer.Serialize(result, ResultJson);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // A failed tool is one answer to the model, not the end of the conversation: it may try another way. Only a
+            // cancellation by the caller ends it; a timeout inside the tool is a failure like any other.
+            return ToolFailedResult;
+        }
     }
 }

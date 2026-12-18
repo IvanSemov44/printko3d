@@ -170,7 +170,7 @@ internal static class ApiSetup
         builder.Services
             .AddOptions<AssistantOptions>()
             .Bind(builder.Configuration.GetSection(AssistantOptions.SectionName))
-            .Validate(AssistantOptions.IsValid, "Assistant:MaxTurns must be between 1 and 20.")
+            .Validate(AssistantOptions.IsValid, AssistantOptions.InvalidMessage)
             .ValidateOnStart();
         builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<AssistantOptions>>().Value);
     }

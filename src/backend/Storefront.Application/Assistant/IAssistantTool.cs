@@ -13,7 +13,11 @@ public abstract record AssistantCaller
     }
 
     /// <summary>A visitor without an account, known only by the token of the cart cookie.</summary>
-    public sealed record Guest(string CartToken) : AssistantCaller;
+    public sealed record Guest(string CartToken) : AssistantCaller
+    {
+        // The token gives the cart to whoever holds it, so it never goes into a log (rule 7).
+        public override string ToString() => "Guest { CartToken = *** }";
+    }
 
     /// <summary>A signed-in buyer.</summary>
     public sealed record Customer(Guid CustomerId) : AssistantCaller;

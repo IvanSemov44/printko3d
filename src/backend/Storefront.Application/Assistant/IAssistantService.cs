@@ -1,6 +1,6 @@
 namespace Storefront.Application.Assistant;
 
-/// <summary>A message to the assistant: the texts of the conversation, the last one being the buyer's.</summary>
+/// <summary>A message to the assistant: the texts of the conversation, the last one being the buyer's. The controller checks it (task 40c); the loop does not.</summary>
 public sealed record AssistantRequest(IReadOnlyList<ChatMessage> Messages);
 
 public enum AssistantOutcome
@@ -25,7 +25,13 @@ public sealed class AssistantOptions
     /// <summary>Calls of the model for one message of the buyer (decision 0042). Several tools in one answer are one call.</summary>
     public int MaxTurns { get; set; } = 5;
 
-    public static bool IsValid(AssistantOptions options) => options.MaxTurns is >= 1 and <= 20;
+    public const int LowestMaxTurns = 1;
+
+    public const int HighestMaxTurns = 20;
+
+    public static string InvalidMessage => $"Assistant:MaxTurns must be between {LowestMaxTurns} and {HighestMaxTurns}.";
+
+    public static bool IsValid(AssistantOptions options) => options.MaxTurns is >= LowestMaxTurns and <= HighestMaxTurns;
 }
 
 /// <summary>Runs the loop model, tool, model for one message (decision 0042).</summary>
