@@ -103,15 +103,14 @@ internal sealed class CartService(IRepositoryManager repositories) : ICartServic
         return await SaveAsync(cart, hash, currentToken, touch: true, cancellationToken);
     }
 
-    public async Task<string> EnsureCartAsync(string? token, CancellationToken cancellationToken)
-    {
-        var (cart, _, currentToken) = await FindAsync(token, cancellationToken);
-        if (cart is not null)
-        {
-            return currentToken!;
-        }
+    public async Task<string?> FindCartTokenAsync(string? token, CancellationToken cancellationToken) =>
+        CartToken.TryHash(token, out var hash)
+        && await repositories.Cart.GetByTokenHashAsync(hash, trackChanges: false, cancellationToken) is not null
+            ? token
+            : null;
 
-        // A new value even for an unknown cookie, like the first add: a value the server did not make is never taken.
+    public async Task<string> CreateEmptyCartAsync(CancellationToken cancellationToken)
+    {
         var newToken = CartToken.Create();
         CartToken.TryHash(newToken, out var hash);
         repositories.Cart.Create(new Cart { TokenHash = hash });

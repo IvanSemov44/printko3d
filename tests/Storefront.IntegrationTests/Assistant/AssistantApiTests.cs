@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Storefront.Application.Assistant;
+using Storefront.Application.Carts;
 using Storefront.Infrastructure.Assistant;
 using Storefront.IntegrationTests.Auth;
 using Storefront.IntegrationTests.Persistence;
@@ -139,7 +140,73 @@ public sealed class AssistantApiTests(PostgresFixture postgres)
         Assert.Equal(0, _model.Calls);
     }
 
-    private Task<AuthApiHost> CreateHostAsync(bool enabled = true) =>
+    [Fact]
+    public async Task Send_AsAGuest_StopsAtTheLimitOfTheCart_WithoutCallingTheModel()
+    {
+        await using var host = await CreateHostAsync(guestPerHour: 2);
+        var cookie = CookieNamed(await host.SendAsync(HttpMethod.Post, Url, Question), CartCookieName)!;
+        await host.SendAsync(HttpMethod.Post, Url, Question, cookie);
+
+        var lastAllowed = await host.SendAsync(HttpMethod.Post, Url, Question, cookie);
+        var calls = _model.Calls;
+        var refused = await host.SendAsync(HttpMethod.Post, Url, Question, cookie);
+
+        Assert.Equal(HttpStatusCode.OK, lastAllowed.StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.True(refused.IsProblemJson());
+        Assert.Equal(calls, _model.Calls);
+    }
+
+    [Fact]
+    public async Task Send_WhenOneGuestReachedTheLimit_AnotherGuestStillGetsAnAnswer()
+    {
+        await using var host = await CreateHostAsync(guestPerHour: 2);
+        var first = CookieNamed(await host.SendAsync(HttpMethod.Post, Url, Question), CartCookieName)!;
+        var second = CookieNamed(await host.SendAsync(HttpMethod.Post, Url, Question), CartCookieName)!;
+        await host.SendAsync(HttpMethod.Post, Url, Question, first);
+        await host.SendAsync(HttpMethod.Post, Url, Question, first);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await host.SendAsync(HttpMethod.Post, Url, Question, first)).StatusCode);
+
+        var response = await host.SendAsync(HttpMethod.Post, Url, Question, second);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Send_WithMadeUpCookies_CountsThemTogether_AndARefusedOneCreatesNoCart()
+    {
+        await using var host = await CreateHostAsync(guestPerHour: 2);
+        var responses = new List<HttpResponseMessage>();
+
+        // Well-formed values that the server never made: each one would be a new count if made-up values were trusted.
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            responses.Add(await host.SendAsync(HttpMethod.Post, Url, Question, $"{CartCookieName}={CartToken.Create()}"));
+        }
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests], responses.Select(r => r.StatusCode));
+        Assert.Null(CookieNamed(responses[2], CartCookieName));
+        await using var context = host.Database.CreateContext();
+        Assert.Equal(2, await context.Carts.CountAsync());
+    }
+
+    [Fact]
+    public async Task Send_AsASignedInBuyer_CountsByTheAccountWithItsOwnHigherLimit()
+    {
+        await using var host = await CreateHostAsync(guestPerHour: 1, customerPerHour: 3);
+        var session = await RegisterAndLoginAsync(host, "buyer@example.test");
+        Assert.Equal(HttpStatusCode.OK, (await host.SendAsync(HttpMethod.Post, Url, Question)).StatusCode);
+
+        var statuses = new List<HttpStatusCode>();
+        for (var attempt = 0; attempt < 4; attempt++)
+        {
+            statuses.Add((await host.SendAsync(HttpMethod.Post, Url, Question, session)).StatusCode);
+        }
+
+        Assert.Equal([HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.OK, HttpStatusCode.TooManyRequests], statuses);
+    }
+
+    private Task<AuthApiHost> CreateHostAsync(bool enabled = true, int guestPerHour = 20, int customerPerHour = 60) =>
         AuthApiHost.CreateAsync(
             postgres,
             createAdmin: false,
@@ -148,7 +215,12 @@ public sealed class AssistantApiTests(PostgresFixture postgres)
                 services.AddSingleton<IChatModel>(_model);
                 services.AddSingleton<IAssistantTool>(_tool);
             },
-            extraSettings: new Dictionary<string, string> { ["Assistant:Enabled"] = enabled ? "true" : "false" });
+            extraSettings: new Dictionary<string, string>
+            {
+                ["Assistant:Enabled"] = enabled ? "true" : "false",
+                ["Assistant:GuestMessagesPerHour"] = guestPerHour.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                ["Assistant:CustomerMessagesPerHour"] = customerPerHour.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            });
 
     private static async Task<string> RegisterAndLoginAsync(AuthApiHost host, string email)
     {

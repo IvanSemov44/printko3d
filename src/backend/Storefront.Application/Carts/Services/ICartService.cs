@@ -36,10 +36,13 @@ public interface ICartService
     Task<CartChange> MergeIntoAccountAsync(string? token, Guid customerId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// The token of the cart of the cookie, or of a new empty cart when there is none or the cookie is unknown (decision 0043):
-    /// the assistant needs a cart to count a guest by. The token of a cart that exists is returned unchanged.
+    /// The token of the cookie when its cart exists, otherwise null (decision 0043): the assistant counts a guest by a cart
+    /// that exists, never by a value it did not make. Creates nothing.
     /// </summary>
-    Task<string> EnsureCartAsync(string? token, CancellationToken cancellationToken);
+    Task<string?> FindCartTokenAsync(string? token, CancellationToken cancellationToken);
+
+    /// <summary>Creates an empty cart and returns the token for its cookie (decision 0043), for a guest of the assistant without one.</summary>
+    Task<string> CreateEmptyCartAsync(CancellationToken cancellationToken);
 
     /// <summary>Empties the cart. No cart is an empty cart, not an error.</summary>
     Task<CartChange> ClearAsync(string? token, CancellationToken cancellationToken);

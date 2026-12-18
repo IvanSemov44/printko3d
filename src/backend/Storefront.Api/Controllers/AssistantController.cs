@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using Storefront.Api.Auth;
 using Storefront.Api.Cart;
 using Storefront.Api.Requests;
+using Storefront.Api.Setup;
 using Storefront.Application.Assistant;
 using Storefront.Application.Catalog;
 using Storefront.Application.Exceptions;
@@ -20,47 +21,60 @@ namespace Storefront.Api.Controllers;
 [AllowAnonymous]
 [Route("api/v1/assistant")]
 [TypeFilter(typeof(AssistantEnabledFilter))]
-public sealed class AssistantController(IServiceManager services, AssistantOptions options) : ControllerBase
+public sealed class AssistantController(
+    IServiceManager services, AssistantOptions options, AssistantMessageLimiter limiter) : ControllerBase
 {
     /// <summary>
     /// Sends the conversation and answers the last message of the buyer. A guest without a cart gets an empty one and its
-    /// cookie in the answer.
+    /// cookie in the answer. Messages in one hour are limited: a buyer by the account, a guest by the cart, and every
+    /// request without a known cart in one shared count.
     /// </summary>
     /// <remarks>
     /// Errors: 400 validation.failed (no messages, more than 100, the last one not the buyer's, an empty text or one longer
-    /// than the limit of the shop), 403 csrf.header_required, 404 when the assistant is off.
+    /// than the limit of the shop), 403 csrf.header_required, 404 when the assistant is off, 429 (too many messages in
+    /// this hour).
     /// </remarks>
     [HttpPost("messages")]
     [ProducesResponseType<AssistantReplyDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     public async Task<ActionResult<AssistantReplyDto>> Send(SendAssistantMessageRequest request, CancellationToken cancellationToken)
     {
         Validate(request);
 
-        var caller = await CallerAsync(cancellationToken);
+        // Who asks comes only from the cookies of the request, never from the body (decision 0042).
+        var customerId = await CustomerSession.IdAsync(HttpContext);
+        var cartToken = customerId is null
+            ? await services.Cart.FindCartTokenAsync(CartCookie.Read(Request), cancellationToken)
+            : null;
+        var allowed = (customerId, cartToken) switch
+        {
+            ({ } id, _) => limiter.TryTakeForCustomer(id),
+            (null, { } token) => limiter.TryTakeForCart(token),
+            _ => limiter.TryTakeWithoutCart(),
+        };
+        if (!allowed)
+        {
+            // An empty 429 becomes a ProblemDetails in the pipeline, like the other limits.
+            return StatusCode(StatusCodes.Status429TooManyRequests);
+        }
+
+        AssistantCaller caller = customerId is { } customer
+            ? new AssistantCaller.Customer(customer)
+            : new AssistantCaller.Guest(cartToken ?? await NewCartAsync(cancellationToken));
         var messages = request.Messages.Select(message => new ChatMessage(message.Role, message.Text)).ToList();
         var reply = await services.Assistant.SendAsync(new AssistantRequest(messages), caller, cancellationToken);
         return Ok(AssistantReplyDto.From(reply));
     }
 
-    // Who asks comes only from the cookies of the request, never from the body (decision 0042).
-    private async Task<AssistantCaller> CallerAsync(CancellationToken cancellationToken)
+    // Only after the limit, so refused requests leave no carts behind (decision 0043).
+    private async Task<string> NewCartAsync(CancellationToken cancellationToken)
     {
-        if (await CustomerSession.IdAsync(HttpContext) is { } customerId)
-        {
-            return new AssistantCaller.Customer(customerId);
-        }
-
-        var cookie = CartCookie.Read(Request);
-        var token = await services.Cart.EnsureCartAsync(cookie, cancellationToken);
-        if (token != cookie)
-        {
-            CartCookie.Write(Response, token);
-        }
-
-        return new AssistantCaller.Guest(token);
+        var token = await services.Cart.CreateEmptyCartAsync(cancellationToken);
+        CartCookie.Write(Response, token);
+        return token;
     }
 
     private void Validate(SendAssistantMessageRequest request)

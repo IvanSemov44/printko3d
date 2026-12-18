@@ -49,17 +49,33 @@ public sealed class AssistantOptions
 
     public const int HighestMaxHistoryLength = 50_000;
 
+    /// <summary>
+    /// Messages in one hour for a guest, counted by the cart of the cookie. Every request without a known cart shares one
+    /// count with this limit (decision 0043).
+    /// </summary>
+    public int GuestMessagesPerHour { get; set; } = 20;
+
+    /// <summary>Messages in one hour for a signed-in buyer, counted by the account.</summary>
+    public int CustomerMessagesPerHour { get; set; } = 60;
+
+    public const int LowestMessagesPerHour = 1;
+
+    public const int HighestMessagesPerHour = 1000;
+
     public static string InvalidMessage =>
         $"Assistant:MaxTurns must be between {LowestMaxTurns} and {HighestMaxTurns}, "
         + $"Assistant:MaxMessageLength between {LowestMaxMessageLength} and {HighestMaxMessageLength}, "
-        + $"and Assistant:MaxHistoryLength between {LowestMaxHistoryLength} and {HighestMaxHistoryLength} "
-        + "and not less than Assistant:MaxMessageLength.";
+        + $"Assistant:MaxHistoryLength between {LowestMaxHistoryLength} and {HighestMaxHistoryLength} "
+        + "and not less than Assistant:MaxMessageLength, "
+        + $"and Assistant:GuestMessagesPerHour and Assistant:CustomerMessagesPerHour between {LowestMessagesPerHour} and {HighestMessagesPerHour}.";
 
     public static bool IsValid(AssistantOptions options) =>
         options.MaxTurns is >= LowestMaxTurns and <= HighestMaxTurns
         && options.MaxMessageLength is >= LowestMaxMessageLength and <= HighestMaxMessageLength
         && options.MaxHistoryLength is >= LowestMaxHistoryLength and <= HighestMaxHistoryLength
-        && options.MaxHistoryLength >= options.MaxMessageLength;
+        && options.MaxHistoryLength >= options.MaxMessageLength
+        && options.GuestMessagesPerHour is >= LowestMessagesPerHour and <= HighestMessagesPerHour
+        && options.CustomerMessagesPerHour is >= LowestMessagesPerHour and <= HighestMessagesPerHour;
 }
 
 /// <summary>Runs the loop model, tool, model for one message (decision 0042).</summary>

@@ -164,7 +164,10 @@ internal static class ApiSetup
         }
     }
 
-    /// <summary>The AI assistant (decision 0042): its settings, checked at startup. The model is registered by the infrastructure.</summary>
+    /// <summary>
+    /// The AI assistant (decision 0042): its settings, checked at startup, and the limit of messages in one hour. The model
+    /// is registered by the infrastructure.
+    /// </summary>
     private static void AddAssistant(this WebApplicationBuilder builder)
     {
         builder.Services
@@ -173,6 +176,7 @@ internal static class ApiSetup
             .Validate(AssistantOptions.IsValid, AssistantOptions.InvalidMessage)
             .ValidateOnStart();
         builder.Services.AddSingleton(services => services.GetRequiredService<IOptions<AssistantOptions>>().Value);
+        builder.Services.AddSingleton<AssistantMessageLimiter>();
     }
 
     /// <summary>The queue of outgoing emails (decision 0036): its settings, checked at startup, and the worker that sends them.</summary>

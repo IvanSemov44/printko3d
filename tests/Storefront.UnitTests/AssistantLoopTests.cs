@@ -296,20 +296,27 @@ public class AssistantLoopTests
     }
 
     [Theory]
-    [InlineData(0, 1000, 8000)]
-    [InlineData(21, 1000, 8000)]
-    [InlineData(5, 0, 8000)]
-    [InlineData(5, 4001, 8000)]
-    [InlineData(5, 1000, 999)]
-    [InlineData(5, 1000, 50_001)]
-    [InlineData(5, 2000, 1500)]
-    public void Options_OutsideTheirBounds_AreInvalid(int maxTurns, int maxMessageLength, int maxHistoryLength)
+    [InlineData(0, 1000, 8000, 20, 60)]
+    [InlineData(21, 1000, 8000, 20, 60)]
+    [InlineData(5, 0, 8000, 20, 60)]
+    [InlineData(5, 4001, 8000, 20, 60)]
+    [InlineData(5, 1000, 999, 20, 60)]
+    [InlineData(5, 1000, 50_001, 20, 60)]
+    [InlineData(5, 2000, 1500, 20, 60)]
+    [InlineData(5, 1000, 8000, 0, 60)]
+    [InlineData(5, 1000, 8000, 1001, 60)]
+    [InlineData(5, 1000, 8000, 20, 0)]
+    [InlineData(5, 1000, 8000, 20, 1001)]
+    public void Options_OutsideTheirBounds_AreInvalid(
+        int maxTurns, int maxMessageLength, int maxHistoryLength, int guestPerHour, int customerPerHour)
     {
         var options = new AssistantOptions
         {
             MaxTurns = maxTurns,
             MaxMessageLength = maxMessageLength,
             MaxHistoryLength = maxHistoryLength,
+            GuestMessagesPerHour = guestPerHour,
+            CustomerMessagesPerHour = customerPerHour,
         };
 
         Assert.False(AssistantOptions.IsValid(options));
