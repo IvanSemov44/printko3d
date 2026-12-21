@@ -17,7 +17,7 @@
     "openapi-typescript": "^7.13.0"
   },
   "dependencies": {
-    "react-hook-form": "^7.92.0",
+    "react-hook-form": "^7.93.0",
     "zod": "^4.6.7"
   }
 }
