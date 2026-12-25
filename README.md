@@ -33,7 +33,7 @@ docker compose up --build
 
 ## Демо данни
 
-Командата `seed` зарежда 16 фалшиви продукта в четири категории и един ред настройки на магазина (`is_demo = true`). Данните са едни и същи при всяко зареждане. Командата работи само в среда `Development` и `Demo`, иначе излиза с грешка. Тя **не прилага миграции** и не се пуска сама при старт на API. Ако схемата липсва, спира и казва какво да направиш.
+Командата `seed` зарежда 16 примерни продукта в четири категории и един ред настройки на магазина (`is_demo = true`). Данните са едни и същи при всяко зареждане. Командата работи само в среда `Development` и `Demo`, иначе излиза с грешка. Тя **не прилага миграции** и не се пуска сама при старт на API. Ако схемата липсва, спира и казва какво да направиш.
 
 1. Приложи миграциите върху базата (от хоста; PostgreSQL от `docker compose up db` слуша на порт 5433, вземи паролата от `.env`):
 
@@ -54,6 +54,14 @@ docker compose up --build
    ```bash
    docker compose run --rm api seed
    ```
+
+3. Качи снимките на продуктите в хранилището (нужни са настройките `ImageStorage__*`, виж по-долу). Файловете са в [`assets/demo-images`](assets/demo-images/CREDITS.md), а командата ги записва под ключовете, които `seed` пише в базата. Тя не ползва базата и е безопасна при повторно пускане. Работи само в `Development` и `Demo` и спира с код 1, ако липсва файл.
+
+   ```bash
+   dotnet run --project src/backend/Storefront.Api -- seed-images
+   ```
+
+   Снимките са от Wikimedia Commons, със свободни лицензи, а авторът е в края на описанието на всеки продукт. Файловете се качват с кеш за една година, затова смяна на снимка става с ново име на файла, а не върху старото.
 
 `dotnet run` ползва профила от `launchSettings.json`, който задава `Development`. За друга среда добави `--no-launch-profile`, например `ASPNETCORE_ENVIRONMENT=Production dotnet run --no-launch-profile --project src/backend/Storefront.Api -- seed` отказва с код 1.
 
@@ -167,9 +175,10 @@ gitleaks git --redact --verbose
    export Database__Url="<External Database URL>"
    dotnet run --no-launch-profile --project src/backend/Storefront.Api -- migrate
    ASPNETCORE_ENVIRONMENT=Demo dotnet run --no-launch-profile --project src/backend/Storefront.Api -- seed
+   ASPNETCORE_ENVIRONMENT=Demo dotnet run --no-launch-profile --project src/backend/Storefront.Api -- seed-images
    ```
 
-   Двете команди са безопасни при повторно пускане. `migrate` се пуска и след всяка нова миграция, защото API не я прилага сам.
+   Командите са безопасни при повторно пускане. `migrate` се пуска и след всяка нова миграция, защото API не я прилага сам.
 
    След това създай администратора. Паролата не се записва в репото, в `render.yaml` и в логовете: най-безопасно е да я въведеш в терминала, когато командата я поиска.
 

@@ -20,7 +20,7 @@ public sealed class DemoDataSeederTests
         Assert.Equal(4, plan.Categories.Count);
         Assert.Equal(16, plan.Products.Count);
         var counts = plan.Products.GroupBy(p => p.CategorySlug).ToDictionary(g => g.Key, g => g.Count());
-        Assert.Equal(5, counts["3d-puzzles"]);
+        Assert.Equal(5, counts["toys"]);
         Assert.Equal(5, counts["figurines"]);
         Assert.Equal(3, counts["decor"]);
         Assert.Equal(3, counts["gifts"]);
