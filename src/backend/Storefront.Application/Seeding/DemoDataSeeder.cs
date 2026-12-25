@@ -15,8 +15,6 @@ public sealed class DemoDataSeeder(
     IRepositoryManager repositories,
     ISchemaProbe schemaProbe)
 {
-    private const int ImagesPerProduct = 3;
-
     public async Task<SeedResult> SeedAsync(string? environmentName, CancellationToken cancellationToken)
     {
         SeedEnvironments.EnsureAllowed(environmentName);
@@ -120,14 +118,14 @@ public sealed class DemoDataSeeder(
         }
 
         // The first image is the primary one. With several variants, the other images belong to the first two.
-        for (var n = 1; n <= ImagesPerProduct; n++)
+        for (var n = 1; n <= DemoCatalog.ImagesPerProduct; n++)
         {
             Guid? variantId = n > 1 && variantIds.Count > 1 ? variantIds[n - 2] : null;
             await services.ProductImages.AddImageAsync(
                 productId,
                 new NewImage(
-                    $"demo/{plan.CategorySlug}/{plan.Slug}-{n}.jpg",
-                    $"Демо: {plan.Name}, снимка {n}",
+                    DemoCatalog.ImageKey(plan.CategorySlug, plan.Slug, n),
+                    $"{plan.Name}, снимка {n}",
                     variantId,
                     n - 1,
                     IsPrimary: n == 1),

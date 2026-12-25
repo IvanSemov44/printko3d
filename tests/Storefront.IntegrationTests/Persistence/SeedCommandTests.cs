@@ -51,7 +51,7 @@ public sealed class SeedCommandTests(PostgresFixture postgres)
         Assert.Equal(16, products.Count);
         var categories = await read.Categories.AsNoTracking().ToDictionaryAsync(c => c.Id, c => c.Slug);
         var perCategory = products.GroupBy(p => categories[p.CategoryId]).ToDictionary(g => g.Key, g => g.Count());
-        Assert.Equal(new Dictionary<string, int> { ["3d-puzzles"] = 5, ["figurines"] = 5, ["decor"] = 3, ["gifts"] = 3 }, perCategory);
+        Assert.Equal(new Dictionary<string, int> { ["toys"] = 5, ["figurines"] = 5, ["decor"] = 3, ["gifts"] = 3 }, perCategory);
 
         var settings = await read.StoreSettings.AsNoTracking().SingleAsync();
         Assert.True(settings.IsDemo);
